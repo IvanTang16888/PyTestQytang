@@ -1,0 +1,56 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: course
+      POSTGRES_PASSWORD: Cisc0123
+      POSTGRES_DB: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "course", "-d", "postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  init:
+    image: postgres:16
+    command: ["psql", "-h", "postgres", "-U", "course", "-d", "postgres", "-f", "/init.sql"]
+    restart: "no"
+    environment:
+      PGPASSWORD: Cisc0123
+    volumes:
+      - ./init.sql:/init.sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  airflow:
+    build: .
+    image: homework-airflow:2.10.5
+    command: ["airflow", "standalone"]
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://course:Cisc0123@postgres:5432/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__SCHEDULER__SCHEDULER_HEARTBEAT_SEC: "1"
+      AIRFLOW__SCHEDULER__SCHEDULER_IDLE_SLEEP_TIME: "1"
+      PYTHONPATH: /opt/course
+    ports:
+      - "18080:8080"
+    volumes:
+      - ./:/opt/course:ro
+      - ./dags:/opt/airflow/dags:ro
+    networks:
+      - default
+      - two-c8kv-mgmt
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+
+networks:
+  two-c8kv-mgmt:
+    external: true

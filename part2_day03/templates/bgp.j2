@@ -1,0 +1,15 @@
+router bgp {{ bgp.local_as }}
+ bgp router-id {{ bgp.router_id_value }}
+ bgp log-neighbor-changes
+ {% for n in bgp.neighbors %}
+ neighbor {{ n.peer_ip }} remote-as {{ n.remote_as }}
+ {% endfor %}
+ address-family ipv4 unicast
+ {% for n in bgp.neighbors %}
+  neighbor {{ n.peer_ip }} activate
+  {% endfor %}
+ {% for p in bgp.networks %}
+  network {{ p.prefix }} mask {{ p.mask }}
+ {% endfor %}
+ exit-address-family
+ exit

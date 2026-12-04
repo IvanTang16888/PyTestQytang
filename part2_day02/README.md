@@ -21,6 +21,8 @@ aiops_router ─┬─< aiops_interface      (router_id → aiops_router.id)
                    └─< aiops_network   (bgp_id → aiops_bgp.id)
 ```
 
+題目附圖：[db_schema_fig2.png](db_schema_fig2.png)
+
 ## 執行方式
 
 ```bash

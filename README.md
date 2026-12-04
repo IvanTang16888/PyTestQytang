@@ -11,6 +11,9 @@
 | [day05/](day05/) | ORM 設定備份表、show run HASH 變化偵測 |
 | [part2_day01/](part2_day01/) | 第二部分 Day01：批量檢查 shutdown、模擬備份輪替（pathlib、datetime、shutil） |
 | [part2_day02/](part2_day02/) | 第二部分 Day02：BGP 規劃資料入庫與查詢（PostgreSQL 容器、SQLAlchemy 5 表關聯） |
+| [part2_day03/](part2_day03/) | 第二部分 Day03：Jinja2 產生 BGP 設定、Netmiko 多執行緒下發與自動核驗 |
+| [part2_day04/](part2_day04/) | 第二部分 Day04：自訂 TextFSM 模板解析 show tcp brief all numeric |
+| [part2_day05/](part2_day05/) | 第二部分 Day05：TCP 狀態入庫（psycopg2）+ Airflow 每 10 秒自動採集（Docker Compose） |
 
 ## 環境
 

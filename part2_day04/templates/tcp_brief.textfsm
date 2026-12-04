@@ -1,0 +1,8 @@
+Value LOCAL_ADDR (\S+)
+Value LOCAL_PORT (\d+)
+Value FOREIGN_ADDR (\S+)
+Value FOREIGN_PORT (\d+|\*)
+Value STATE (\S+)
+
+Start
+  ^\S+\s+${LOCAL_ADDR}\.${LOCAL_PORT}\s+${FOREIGN_ADDR}\.${FOREIGN_PORT}\s+${STATE}\s*$$ -> Record
