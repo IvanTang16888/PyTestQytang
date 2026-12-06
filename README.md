@@ -14,6 +14,7 @@
 | [part2_day03/](part2_day03/) | 第二部分 Day03：Jinja2 產生 BGP 設定、Netmiko 多執行緒下發與自動核驗 |
 | [part2_day04/](part2_day04/) | 第二部分 Day04：自訂 TextFSM 模板解析 show tcp brief all numeric |
 | [part2_day05/](part2_day05/) | 第二部分 Day05：TCP 狀態入庫（psycopg2）+ Airflow 每 10 秒自動採集（Docker Compose） |
+| [part2_day06/](part2_day06/) | 第二部分 Day06：Nornir 清單 + Jinja2 產生 eBGP 設定，並發下發存檔與核驗 |
 
 ## 環境
 

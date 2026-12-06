@@ -1,0 +1,4 @@
+c8kv:
+  platform: cisco_ios
+  data:
+    address_family: ipv4
