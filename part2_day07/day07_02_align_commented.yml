@@ -1,0 +1,121 @@
+# ============================================================
+# 第二部分 Day07 任務 2 Playbook（學習版，內容與 day07_02_align.yml 相同，只多了註解）
+# 由 align_runner.py 用 ansible_runner.run() 呼叫；inventory 是 excel_plan.inventory() 產生的字典
+#
+# ① 身份與完整性（只讀）：hostname = Excel 設備名；設備上的 GigabitEthernet 都要列在 Excel
+# ② check_mode 預覽（不下發）：4 個模組先試算待執行命令
+#    - 管理口有待執行命令 → 失敗；any_errors_fatal → 兩台都停，誰都不下發
+#    - verify_only=True 時：4 項都要無差異，否則「实际配置与本轮Excel不一致」
+# ③ 對齊與保存：4 個模組 state: overridden 真的下發，有改到才 write memory
+#    verify_only=True 時整段跳過
+# ============================================================
+---
+- name: Day07 按Excel对齐两台C8Kv
+  hosts: all
+  gather_facts: false
+  any_errors_fatal: true          # 任一台失敗 → 整個 play 對兩台都停止
+
+  tasks:
+    # ① 身份与完整性（只读）
+    # ansible_net_hostname、ansible_net_interfaces 來自 ios_facts
+    - name: ① 读取设备 hostname 与接口清单
+      cisco.ios.ios_facts:
+        gather_subset:
+          - min
+          - interfaces
+
+    - name: ① hostname 等于Excel设备名，GigabitEthernet 全部列入Excel
+      ansible.builtin.assert:
+        that:
+          - ansible_net_hostname == inventory_hostname
+          - device_gi | difference(excel_names) | length == 0   # 設備有、Excel 沒列的 Gi 介面必須是 []
+        fail_msg: >-
+          {{ inventory_hostname }} 与Excel不符：设备hostname={{ ansible_net_hostname }}，
+          Excel未列出的接口={{ device_gi | difference(excel_names) }}
+        success_msg: "{{ inventory_hostname }} 身份与接口清单正确"
+      vars:
+        # ['GigabitEthernet1', 'GigabitEthernet2', 'GigabitEthernet3']
+        device_gi: "{{ ansible_net_interfaces.keys() | select('match', 'GigabitEthernet') | list }}"
+        excel_names: "{{ interfaces_target | map(attribute='name') | list }}"
+
+    # ② check_mode 预比较（不下发）
+    - name: ② 预览 ios_interfaces
+      cisco.ios.ios_interfaces:
+        config: "{{ interfaces_target }}"
+        state: overridden
+      check_mode: true                # 只算出 commands，不下發
+      register: pre_intf              # pre_intf.commands = ['interface GigabitEthernet2', 'shutdown', ...]
+
+    - name: ② 预览 ios_l3_interfaces
+      cisco.ios.ios_l3_interfaces:
+        config: "{{ l3_target }}"
+        state: overridden
+      check_mode: true
+      register: pre_l3
+
+    - name: ② 预览 ios_bgp_global
+      cisco.ios.ios_bgp_global:
+        config: "{{ bgp_target }}"
+        state: overridden
+      check_mode: true
+      register: pre_bgp
+
+    - name: ② 预览 ios_bgp_address_family
+      cisco.ios.ios_bgp_address_family:
+        config: "{{ af_target }}"
+        state: overridden
+      check_mode: true
+      register: pre_af
+
+    - name: ② 管理口不能有待执行命令（有 → 两台都停止）
+      ansible.builtin.assert:
+        that:
+          # ~ 是 Jinja2 字串串接 → 'interface GigabitEthernet1'
+          - ("interface " ~ mgmt_interface) not in (pre_intf.commands + pre_l3.commands)
+        fail_msg: "管理口与Excel不一致，停止全部设备的下发"
+        success_msg: "{{ inventory_hostname }} 管理口 {{ mgmt_interface }} 无待执行命令"
+
+    - name: ② 只读核验：四项都无差异
+      ansible.builtin.assert:
+        that:
+          - not pre_intf.changed
+          - not pre_l3.changed
+          - not pre_bgp.changed
+          - not pre_af.changed
+        fail_msg: "{{ inventory_hostname }} 实际配置与本轮Excel不一致"
+        success_msg: "{{ inventory_hostname }} 配置一致"
+      when: verify_only | bool        # 只在核驗（day07_03_verify.py）時檢查
+
+    # ③ 对齐与保存（verify_only=True 时整段跳过）
+    - name: ③ 对齐与保存
+      when: not (verify_only | bool)
+      block:
+        - name: ③ 对齐 ios_interfaces
+          cisco.ios.ios_interfaces:
+            config: "{{ interfaces_target }}"
+            state: overridden
+          register: set_intf
+
+        - name: ③ 对齐 ios_l3_interfaces
+          cisco.ios.ios_l3_interfaces:
+            config: "{{ l3_target }}"
+            state: overridden
+          register: set_l3
+
+        - name: ③ 对齐 ios_bgp_global
+          cisco.ios.ios_bgp_global:
+            config: "{{ bgp_target }}"
+            state: overridden
+          register: set_bgp
+
+        - name: ③ 对齐 ios_bgp_address_family
+          cisco.ios.ios_bgp_address_family:
+            config: "{{ af_target }}"
+            state: overridden
+          register: set_af
+
+        - name: ③ 有差异才保存本轮配置
+          cisco.ios.ios_config:
+            save_when: always           # = write memory
+          # 4 個模組有任何一個改到才存檔；沒改 → skipping（第 2 次執行 skipped=2 的其中一個）
+          when: set_intf.changed or set_l3.changed or set_bgp.changed or set_af.changed

@@ -1,13 +1,13 @@
 C8Kv2# show ip bgp neighbors 172.16.2.1 | include BGP state
-  BGP state = Established, up for 00:17:52
+  BGP state = Established, up for 05:10:33
 
 C8Kv2# show ip route 10.101.1.11 255.255.255.255
 Routing entry for 10.101.1.11/32
   Known via "bgp 65002", distance 20, metric 0
   Tag 65001, type external
-  Last update from 172.16.2.1 00:03:37 ago
+  Last update from 172.16.2.1 04:56:19 ago
   Routing Descriptor Blocks:
-  * 172.16.2.1, from 172.16.2.1, 00:03:37 ago
+  * 172.16.2.1, from 172.16.2.1, 04:56:19 ago
       opaque_ptr 0x7B82FA77BA90 
       Route metric is 0, traffic share count is 1
       AS Hops 1
@@ -19,4 +19,4 @@ Type escape sequence to abort.
 Sending 5, 100-byte ICMP Echos to 10.101.1.11, timeout is 2 seconds:
 Packet sent with a source address of 10.102.2.2 
 !!!!!
-Success rate is 100 percent (5/5), round-trip min/avg/max = 3/3/4 ms
+Success rate is 100 percent (5/5), round-trip min/avg/max = 4/4/4 ms
