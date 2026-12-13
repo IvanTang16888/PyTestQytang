@@ -178,3 +178,4 @@ with ThreadPoolExecutor(max_workers=2) as pool:
                 print(f"[失败] {device['name']} {item} 核验未通过 (共重试 {n} 轮)")
         print('核验原文已保存:', path)
         print()
+
