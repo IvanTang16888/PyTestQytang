@@ -1,0 +1,28 @@
+configure terminal
+Enter configuration commands, one per line.  End with CNTL/Z.
+C8Kv1(config)#interface GigabitEthernet3
+C8Kv1(config-if)# description EBGP-TO-C8Kv2
+C8Kv1(config-if)# ip address 172.16.2.1 255.255.255.0
+C8Kv1(config-if)# no shutdown
+C8Kv1(config-if)# exit
+C8Kv1(config)#interface Loopback100
+C8Kv1(config-if)# description BGP-PREFIX
+C8Kv1(config-if)# ip address 10.101.1.1 255.255.255.255
+C8Kv1(config-if)# no shutdown
+C8Kv1(config-if)# exit
+C8Kv1(config)#
+C8Kv1(config)#router bgp 65001
+C8Kv1(config-router)# bgp router-id 10.101.1.1
+C8Kv1(config-router)# bgp log-neighbor-changes
+C8Kv1(config-router)# neighbor 172.16.2.2 remote-as 65002
+C8Kv1(config-router)# address-family ipv4 unicast
+C8Kv1(config-router-af)#  neighbor 172.16.2.2 activate
+C8Kv1(config-router-af)#  network 10.101.1.1 mask 255.255.255.255
+C8Kv1(config-router-af)# exit-address-family
+C8Kv1(config-router)# exit
+C8Kv1(config)#end
+C8Kv1#
+write mem
+Building configuration...
+[OK]
+C8Kv1#

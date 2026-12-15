@@ -1,0 +1,1004 @@
+2026/12/13   晚上11:37                                                      年 月 日 · 作业详情
+                                                                       2026 11 25
+
+
+
+
+        返回月历
+
+
+
+
+               作业详情
+
+
+
+         2026年11月25日 · 运维数据配置 第8天
+         已有 11 位学员提交，其中 11 份获得 A / A-。
+
+
+
+
+                  提交作业
+
+             仅支持 DOCX，单个文件最大 20 MB。
+             请尽量压缩文档中的图片，减少文件大小，并确保截图文字清晰后再上传。
+
+
+
+                选择文件        尚未选择文件                                                       提交作业
+
+
+
+
+                                                                   查看当天上课
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/                            1/19
+2026/12/13   晚上11:37                                                      年 月 日 · 作业详情
+                                                                       2026 11 25
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/                     2/19
+2026/12/13   晚上11:37                                                                                  年 月 日 · 作业详情
+                                                                                               2026 11 25
+
+
+         运维数据与设备配置第8天作业
+
+
+              本次作业目标
+
+              第二部分第3天，两台C8Kv的eBGP规划存放在PostgreSQL里。本次把这份规划改
+              存到第08课搭建的NetBox中，由Python每次从NetBox读取，再沿用第3天的
+              Jinja2模板、Netmiko下发和业务核验，让两台设备按图1建立eBGP。图2说明哪
+              些部分是本次新做的、哪些沿用已有代码。分2个任务完成：任务1在NetBox页面
+              补齐两台设备的接口、IP和BGP规划；任务2编写读取程序，用读到的规划生成配
+              置、下发并核验。
+
+
+
+
+              统一 eBGP 规划
+              数据库、Nornir、Ansible、NetBox 四种方式共用这一份业务数据，只更换数据源和下发工具
+
+
+
+                 C8Kv1                        AS 65001                                                                      C8Kv2                            AS 65002
+
+
+
+                                                                 Gi3 · .1                                        Gi3 · .2
+                                                                                     IPv4 单跳 eBGP
+                                                                                 172.16.2.0/24 · TCP 179
+
+
+                                                                             BGP UPDATE 互相宣告 Loopback100
+
+                 管理口 Gi1                    10.1.1.1/24                                                                     管理口 Gi1                         10.1.1.2/24
+                                                                                  10.101.1.1/32 → C8Kv2
+                 业务口 Gi3                   172.16.2.1/24                                                                    业务口 Gi3                      172.16.2.2/24
+                                                                                  C8Kv1 ← 10.102.2.2/32
+                 Loopback100               10.101.1.1/32                                                                    Loopback100                  10.102.2.2/32
+
+                 router-id                    10.101.1.1             验收：三项同时满足                                              router-id                        10.102.2.2
+                                                                            邻居建立 State/PfxRcd = 1
+                 邻居 / remote-as     172.16.2.2 / 65002                                                                      邻居 / remote-as          172.16.2.1 / 65001
+                                                                            对端 /32 安装，Known via "bgp"
+
+                 宣告前缀                   10.101.1.1/32                       Loopback100 为源 ping 5/5                         宣告前缀                       10.102.2.2/32
+
+
+
+                                  SSH 管理                                                                                                       SSH 管理
+
+
+                                                                                Linux 自动化控制端
+                                                                                SSH → Gi1 10.1.1.1 / 10.1.1.2
+                                                                                管理口只用于登录，配置范围不含 Gi1
+
+
+
+
+                                                                            图1 · 双设备eBGP规划
+
+
+             本题只换规划来源：NetBox取代第3天的数据库，后面的配置与核验沿用
+
+
+                   第二部分第3天的来源                              第3天
+                                                                                                        沿用第二部分第3天：模板、Netmiko下发与业务核验
+              PostgreSQL规划表                                                 plans 规划列表
+              day02_02_query.py → read_plans()                              两台设备各一个字典                       Jinja2渲染            Netmiko下发                    业务核验
+                                                                        name
+                                                                                                            interfaces.j2         并发下发两台                   邻居、BGP路由
+                                                                        host
+                                                                        interfaces                              bgp.j2                 保存配置             Loopback100源ping
+
+                   本题的来源：NetBox（任务1录入）                                  local_as
+                                                                        router_id                                生成                     生成                       生成
+              设备、接口、IP地址 + Local Config Context                         neighbors                          work/<设备>.cfg      work/<设备>-apply.txt            设备>-verify.txt
+                                                                                                                                                        work/<
+                                                                        networks
+                 day08_01_read_netbox.py → read_plans()
+                                                                                                        学员沿用自己第3天的代码；如原来写在一个脚本里，可整理成能导入的函数。
+               本题新写：pynetbox每次重新查询                         本题
+
+
+
+              work/netbox_plan.json 只把本次读到的plans导出供核对；下次运行仍重新查询NetBox，不读取这个文件。
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/                                                                                                          3/19
+2026/12/13   晚上11:37                                                                                           年 月 日 · 作业详情
+                                                                                                       2026 11 25
+
+                                                               图2 · 只换规划来源，配置与核验沿用第3天
+
+
+         文件命名说明 下文文件名仅供参考，可以自定；改名后，导入、路径及配置中的引用须保持一致。
+
+
+
+
+                  任务1 · 在NetBox录入BGP拓扑与规划
+
+
+                   主要任务
+
+                   在第08课的NetBox页面中，把图1的规划落到两台设备上：复用课堂已录入的设
+                   备、Gi1管理地址、Gi3地址和Gi3线缆；补齐Loopback100及其地址（已有则编辑，
+                   缺少才新建），把Gi3描述改为本题的值，并在每台设备的Local Config Context
+                   中维护homework_bgp（已有则编辑，缺少才添加）。本题只在页面上操作NetBox数
+                   据，不连接路由器，也不用脚本批量录入。
+
+
+
+                 任务1：在第08课已录入的NetBox对象上，补齐本题的接口、地址和BGP规划
+                   灰色：第08课已录入，核对即可；缺少时按图补建                          橙色：已有则编辑，缺少才新建
+
+
+
+                        Device · C8Kv1                                         Status: Active                         Device · C8Kv2                                         Status: Active
+
+
+
+                   Primary IPv4           10.1.1.1/24（Gi1上的IP，Python用它SSH）                                       Primary IPv4           10.1.1.2/24（Gi1上的IP，Python用它SSH）
+
+
+                  Interfaces 与 IP Addresses                                                                     Interfaces 与 IP Addresses
+                   接口                      类型             描述 Description      IP Address                         接口                      类型             描述 Description      IP Address
+
+                   GigabitEthernet1        1000BASE-T     课堂原值                10.1.1.1/24                        GigabitEthernet1        1000BASE-T     课堂原值                10.1.1.2/24
+                                                                                                Cable · 课堂已有
+
+                   GigabitEthernet3        1000BASE-T     EBGP-TO-C8Kv2       172.16.2.1/24                      GigabitEthernet3        1000BASE-T     EBGP-TO-C8Kv1       172.16.2.2/24
+                                                                                                 Gi3 ↔ Gi3
+                   Loopback100             Virtual        BGP-PREFIX          10.101.1.1/32                      Loopback100             Virtual        BGP-PREFIX          10.102.2.2/32
+
+                  课堂的其他接口（Gi2、Loopback0）和它们的IP保留，本题不读取。                                                         课堂的其他接口（Gi2、Loopback0）和它们的IP保留，本题不读取。
+                  Gi3、Loopback100各自只能关联本题这一个IPv4地址。                                                             Gi3、Loopback100各自只能关联本题这一个IPv4地址。
+
+                  Local Config Context Data（设备Edit页）                                                            Local Config Context Data（设备Edit页）
+
+                   {                                                                                             {
+                       "device_config": { …课堂OSPF… },                         保留原有键                                  "device_config": { …课堂OSPF… },                         保留原有键
+                       "homework_bgp": {                                      本题维护                                   "homework_bgp": {                                      本题维护
+                         "local_as": 65001,                                                                            "local_as": 65002,
+                         "router_id": "10.101.1.1",                                                                    "router_id": "10.102.2.2",
+                         "neighbors": [{"peer_ip": "172.16.2.2", "remote_as": 65002}],                                 "neighbors": [{"peer_ip": "172.16.2.1", "remote_as": 65001}],
+                         "networks": [{"prefix": "10.101.1.1", "mask": "255.255.255.255"}]                             "networks": [{"prefix": "10.102.2.2", "mask": "255.255.255.255"}]
+                       }                                                                                             }
+                   }                                                                                             }
+
+
+
+
+                  在NetBox页面的哪里改              1 接口：设备 → Interfaces，Loopback100已有则编辑，缺少才新建；Gi3改Description
+                                             2 IP：IPAM → IP Addresses，先查询目标/32；已有则编辑关联，缺少才Add，不重复创建
+                                             3 Context：设备 → Edit → Local Config Context，homework_bgp已有则编辑，缺少才添加，保留其他键
+                                             保存后到设备详情的Config Context标签核对：device_config与homework_bgp同时存在。
+
+
+
+
+                                                     图3 · 任务1完成后，每台设备在NetBox中应有的对象
+
+
+                文件安排                     本题不写代码，操作对象是NetBox页面。给定2份JSON，内容是两台设备
+               Local Config Context中homework_bgp的目标值；已有成员则编辑，缺少才添加。
+
+
+                 文件（参考名）                                                                                  负责什么
+
+                  context/C8Kv1.json                                                                      给定输入：C8Kv1的AS、router-id、邻
+                                                                                                          居和宣告前缀。
+
+                  context/C8Kv2.json                                                                      给定输入：C8Kv2的AS、router-id、邻
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/                                      居和宣告前缀                                                                              4/19
+2026/12/13   晚上11:37                                                      年 月 日 · 作业详情
+                                                                       2026 11 25
+                                                                        居和宣告前缀。
+
+
+                给定输入                两份JSON的完整内容如下，点击代码框右上角“复制”后保存为对应文件。每
+               份JSON最外层只有homework_bgp一个键。编辑设备时，把这个键加到原有Local Config
+               Context的最外层，与课堂的device_config并列（见图3）；直接整段粘贴覆盖，会删掉
+               课堂的OSPF数据。若homework_bgp已存在，修改已有成员，不重复添加同名键；
+               Loopback100已存在时也直接核对和修改。
+
+                context/C8Kv1.json
+
+                                C8Kv1.json                                               json
+
+
+                  {
+                       "homework_bgp": {
+                           "local_as": 65001,
+                           "router_id": "10.101.1.1",
+                           "neighbors": [
+                               {
+                                   "peer_ip": "172.16.2.2",
+                                   "remote_as": 65002
+                               }
+                           ],
+                           "networks": [
+                               {
+                                   "prefix": "10.101.1.1",
+                                   "mask": "255.255.255.255"
+                               }
+                           ]
+                       }
+                  }
+
+
+                context/C8Kv2.json
+
+                                C8Kv2.json                                               json
+
+
+                  {
+                       "homework_bgp": {
+                           "local_as": 65002,
+                           "router_id": "10.102.2.2",
+                           "neighbors": [
+                               {
+                                   "peer_ip": "172.16.2.1",
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/                            5/19
+2026/12/13   晚上11:37                                                      年 月 日 · 作业详情
+                                                                       2026 11 25
+
+                                   "remote_as": 65001
+                               }
+                           ],
+                           "networks": [
+                               {
+                                   "prefix": "10.102.2.2",
+                                   "mask": "255.255.255.255"
+                               }
+                           ]
+                       }
+                  }
+
+
+
+                要求             完成后，NetBox中两台设备的数据须与下表一致。“课堂已有”的对象核对即
+               可；如果你的NetBox里缺少或改动过，按表补建或改正。
+
+
+                 对象                           C8Kv1                     C8Kv2             本题要做什么
+
+                 Device                       C8Kv1，Status为             C8Kv2，Status为     课堂已有，核对
+                                              Active                    Active
+
+
+                 Primary IPv4                 10.1.1.1/24（关             10.1.1.2/24（关     课堂已有，核对
+                                              联在                        联在
+                                              GigabitEthernet           GigabitEthernet
+                                              1）                        1）
+
+                 GigabitEthernet              1000BASE-T；IP             1000BASE-T；IP     接口和IP课堂已
+                 3                            172.16.2.1/24；            172.16.2.2/24；    有；描述改为本
+                                              描述EBGP-TO-                描述EBGP-TO-        题的值
+                                              C8Kv2                     C8Kv1
+
+
+                 Loopback100                  Virtual；IP                Virtual；IP        先查同名接口和
+                                              10.101.1.1/32；            10.102.2.2/32；    目标IP；已有则
+                                              描述BGP-PREFIX              描述BGP-PREFIX      编辑或关联，缺
+                                                                                          少才创建。该接
+                                                                                          口最终只关联本
+                                                                                          题一个IPv4。
+
+
+                 Cable                        C8Kv1 GigabitEthernet3 ↔ C8Kv2              课堂已有，核对
+                                              GigabitEthernet3
+
+                 Local Config                 原有                        原有                已有
+                 Context                      device_config保            device_config保    homework_bgp则
+                                              留 维护
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/    留    维护           编辑   缺少才添       6/19
+2026/12/13   晚上11:37                                                      年 月 日 · 作业详情
+                                                                       2026 11 25
+                                             留，维护                       留，维护                 编辑，缺少才添
+                                             homework_bgp               homework_bgp         加；保留
+                                             （AS65001）                  （AS65002）            device_config及
+                                                                                             其他原有键。
+
+
+                要求        Gi3和Loopback100各自只能关联本题这一个IPv4地址；如果还关联了其他
+               IPv4，先解除旧关联。课堂的其他接口（如Gi2、Loopback0）及其IP保留，不以设备的接
+               口总数作为判据。
+
+
+                提示        NetBox的设备、接口、IP对象没有AS、邻居、宣告前缀这些字段，所以BGP参数
+               放在Config Context；任务2再把接口数据和Context合成一份规划。各项在页面上的操作
+               位置见图3底部。
+
+
+
+                   必交内容
+                   本题作业中必须附上以下运行结果，逐项对应。
+
+                       代码      本题无新增代码。
+
+                       结果1 · 网页截图             两台设备各一张Interfaces列表：Gi3和Loopback100的
+                    类型、描述、IP与上表一致，Gi3的线缆对端为另一台的GigabitEthernet3；
+                    设备页的Primary IPv4分别为10.1.1.1/24、10.1.1.2/24。
+
+                       结果2 · 网页截图             两台设备各一张Config Context标签页：homework_bgp
+                    中的local_as、router_id、邻居和宣告前缀与给定JSON一致，课堂原有的
+                    device_config仍在。
+
+                       结果3 · 网页截图             Gi3线缆详情页：两端分别为C8Kv1 GigabitEthernet3和
+                    C8Kv2 GigabitEthernet3。
+
+
+
+                预期输出            结果1—3 · 在NetBox页面的设备详情、Interfaces、Config Context与线
+               缆页核对下列值；这是页面字段摘要，不是Python或设备命令输出。
+
+                            NetBox页面字段摘要
+
+
+                   C8Kv1 Primary IPv4=10.1.1.1/24                 Gi3=172.16.2.1/24    Loopback100=10.101.1.1/3
+                            homework_bgp: local_as=65001, neighbors[0]=172.16.2.2/65002
+                   C8Kv2 Primary IPv4=10.1.1.2/24                 Gi3=172.16.2.2/24    Loopback100=10.102.2.2/3
+                            homework_bgp: local_as=65002, neighbors[0]=172.16.2.1/65001
+                   Cable C8Kv1 GigabitEthernet3 ↔ C8Kv2 GigabitEthernet3
+
+                                                                                                             
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/                                              7/19
+2026/12/13   晚上11:37                                                      年 月 日 · 作业详情
+                                                                       2026 11 25
+
+                预期输出            下面三张是既有的NetBox页面截图，用来对照每张截图要拍哪个页面、看哪
+               些字段。它们来自只录入了本题数据的环境；在课堂NetBox中，还会同时看到Gi2、
+               Loopback0等接口和device_config，属于正常现象。
+
+
+
+
+                                                                                    1
+
+
+
+
+                                                                                         2
+
+
+
+
+               结果1参照：C8Kv1的Interfaces标签页，1核对Gi3和Loopback100的描述与IP，2核
+               对Gi3线缆对端。
+
+
+
+
+                                        1
+
+
+
+
+               结果2参照：C8Kv1的Config Context标签页，1核对homework_bgp中的AS、邻居与宣
+               告前缀
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/                         8/19
+2026/12/13   晚上告前缀。
+               11:37                                                                      年 月 日 · 作业详情
+                                                                                  2026 11 25
+
+
+
+
+                                                                                                                                 1
+
+
+
+
+                                                                                                                                 2
+
+
+
+
+              结果3参照：线缆详情页，1、2分别是两台C8Kv的Gi3端点。
+
+
+
+
+                 任务2 · 从NetBox读取规划，复用第3天代码配置BGP
+
+
+                   主要任务
+
+                   编写读取程序 day08_01_read_netbox.py ：从NetBox查询两台设备，整理成与第二
+                   部分第3天结构相同的规划列表（图4），并导出 work/netbox_plan.json 供核对。
+                   再编写下发入口 day08_02_apply.py ：把这份规划交给第3天的渲染、下发与核验
+                   代码，按图5的顺序完成预览、恢复基线、下发核验和结束恢复。每次运行都重新
+                   查询NetBox，不从导出的JSON读回业务数据。
+
+
+
+                任务2读取程序：把NetBox数据整理成第3天模板使用的规划（以C8Kv1为例）
+                 NetBox中读到的值                           plans中的键（结构与第3天相同）                             用在哪里
+
+                 设备对象
+
+                  Device.name
+                                                        name: "C8Kv1"                                 work/C8Kv1.cfg的文件名、终端提示
+                  C8Kv1
+
+
+                  Device.primary_ip4                    host: "10.1.1.1"                              Netmiko的SSH连接地址
+                  10.1.1.1/24                           去掉/24，只留地址                                    不生成Gi1配置
+
+
+                 接口与IP对象
+
+                  GigabitEthernet3 · 172.16.2.1/24      interfaces[0]                                 interface GigabitEthernet3
+                  Description: EBGP-TO-C8Kv2            address "172.16.2.1" mask "255.255.255.0"      ip address 172.16.2.1 255.255.255.0
+
+                  Loopback100 · 10.101.1.1/32           interfaces[1]                                 interface Loopback100
+                  Description: BGP-PREFIX               address "10.101.1.1" mask "255.255.255.255"    ip address 10.101.1.1 255.255.255.255
+
+                 config_context["homework_bgp"]
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/                                                                           9/19
+2026/12/13   晚上11:37
+                   local_as: 65001                                  local_as router_id
+                                                                                             年 月 日 · 作业详情
+                                                                                         2026 11 25
+                                                                                                                   router bgp 65001
+                   router_id: "10.101.1.1"                          原样取出                                            bgp router-id 10.101.1.1
+
+                   neighbors: [{peer_ip: "172.16.2.2",              neighbors                                       neighbor 172.16.2.2 remote-as 65002
+                                remote_as: 65002}]                  原样取出                                             neighbor 172.16.2.2 activate
+
+                   networks: [{prefix: "10.101.1.1",                networks
+                                                                                                                    network 10.101.1.1 mask 255.255.255.255
+                               mask: "255.255.255.255"}]            原样取出
+
+
+
+                   拆地址和掩码                                                                 数据不完整就报错停止，不猜测、不跳过
+                   ipaddress.ip_interface('172.16.2.1/24')                                缺设备或Primary IPv4；缺Gi3或Loopback100；
+                   .ip → 172.16.2.1      .netmask → 255.255.255.0                         接口没有IPv4或有多个IPv4；homework_bgp缺少或字段不全。
+
+
+
+
+                                                图4 · 读取程序要做的事：NetBox字段→规划字典→配置行
+
+
+                文件安排                         参考目录如下。本题新写两个入口；渲染和下发代码沿用你在第二部分第3
+               天写的，核验与基线工具沿用第二部分第6天答案包。文件名和拆分方式可以调整。
+
+                                  第8天参考目录
+
+
+                   day08/
+                   ├── day08_01_read_netbox.py 新写：查询NetBox，整理规划并导出核对JSON
+                   ├── day08_02_apply.py                                 新写：取本次规划，只预览或下发后核验
+                   ├── day03_01_render.py                                沿用第3天：Jinja2渲染，预览时写入work/<设备>.cf
+                   ├── day03_02_apply.py                                 沿用第3天：Netmiko并发下发并保存
+                   ├── bgp_verify.py                                     沿用第6天答案包：设备连接与业务核验
+                   ├── lab_baseline.py                                   沿用第6天答案包：恢复第3天的设备基线
+                   ├── templates/
+                   │        ├── interfaces.j2                            沿用第3天：业务接口模板
+                   │        └── bgp.j2                                   沿用第3天：BGP模板
+                   ├── context/
+                   │        ├── C8Kv1.json                               任务1的给定输入
+                   │        └── C8Kv2.json                               任务1的给定输入
+                   └── work/                                             运行生成：规划JSON、cfg、下发回显、核验原文
+
+                                                                                                                                                             
+
+
+
+                   文件（参考名）                                                                负责什么
+
+                   day08_01_read_netbox.py                                                新写程序：用pynetbox查询两台设备的
+                                                                                          Primary IPv4、Gi3与Loopback100的地
+                                                                                          址和描述、合并后的homework_bgp，按
+                                                                                          图4整理成规划列表；直接运行时打印两
+                                                                                          行摘要并导出work/netbox_plan.json。
+
+
+                   day08_02_apply.py                                                      新写程序：调用读取程序取得本次规
+                                                                                          划，先生成两份配置预览；打开下发开
+                                                                                          关后再下发保存并核验。
+
+                   day03_01_render.py 、                                                   复用第二部分第3天：渲染配置、并发下
+                   day03_02_apply.py                                                      发并保存。若原来写在一个脚本里，可
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/                                                                                              10/19
+2026/12/13   晚上11:37                                            年 月 日 · 作业详情
+                                                            2026 11 25
+
+                                                             整理成能被导入的函数；预览时把每台
+                                                             配置写入work/<设备>.cfg。
+
+                  bgp_verify.py 、 lab_baseline.py            复用第二部分第6天答案包：连接设备并
+                                                             核对邻居、路由和源地址ping；恢复设
+                                                             备bootflash上第3天保存的运行与启动
+                                                             配置。
+
+                  templates/interfaces.j2 、                  复用第二部分第3天：生成业务接口与
+                  templates/bgp.j2                           BGP配置。
+
+                  work/                                      生成文件：规划JSON、两份cfg、两份下
+                                                             发回显与两份核验原文。
+
+
+                实验准备        沿用第08课的NetBox 4.7。在NetBox页面准备一个可读取本题对象的
+               Token，把NetBox地址和Token填在读取程序中；设备SSH账号密码填在连接设备的代码中
+               （参考答案为bgp_verify.py）。确认两台设备bootflash上仍有第3天保存的hw-bgp-
+               running.cfg与hw-bgp-startup.cfg；不要用当前业务配置重新备份覆盖它们。第二部分
+               第5天的homework_tcp若仍在调度，先暂停。
+
+
+                指定技术        使用pynetbox 7.9.0查询对象，用Python标准库ipaddress把“地址/前缀长
+               度”拆成地址和点分掩码；沿用共用环境的Jinja2 3.1.6、Netmiko 4.8.0。查询写法可参
+               考pynetbox的get/filter说明。
+
+
+                提示        可能用到的对象：设备用api.dcim.devices.get(name=…)取得；
+               device.primary_ip4.address是带前缀长度的管理地址，如10.1.1.1/24；
+               device.config_context是NetBox合并后的Context字典；接口用
+               api.dcim.interfaces.get(device_id=…, name=…)取得；接口上的IP用
+               api.ipam.ip_addresses.filter(interface_id=…)查询。
+
+
+                要求        规划字典的键和取值来源按图4：name、host取设备名和Primary IPv4的地址部
+               分；interfaces只放Gi3和Loopback100，每项含name、address、mask、description；
+               local_as、router_id、neighbors、networks直接取homework_bgp中的同名字段。生成的
+               work/netbox_plan.json的字段和值须与下方一致；JSON缩进和字典键顺序不作要求。设
+               备或Primary IPv4缺失、接口缺失、接口没有IPv4或有多个IPv4、homework_bgp缺少或字
+               段不全时，报错停止，不猜测也不跳过。IPv6地址不计入。
+
+
+                要求        按图5的顺序运行：先读取并预览两台配置，预览阶段不连接设备；再把两台恢
+               复到第3天基线，下发保存并核验；核验截图和原文保存后，再恢复一次基线。Gi1只用于
+               SSH连接，不生成管理口配置。恢复基线是单独的一步，下发入口不自动恢复。本题沿用
+                            发        要求实 第             的资源模块状态对齐
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/                  11/19
+2026/12/13   晚上11:37                                                                                      年 月 日 · 作业详情
+                                                                                                  2026 11 25
+               Netmiko下发，不要求实现第7天的资源模块状态对齐。
+
+
+                提示                下发中途报错时，另一台可能已修改并保存，程序不会自动回退。先排查报错
+               并恢复两台管理连接，再用第3天已有基线恢复两台；确认两台BGP为空后，重新预览，再
+               下发并核验。不要直接把失败当作“两台都没改”而重跑。
+
+
+                任务2按顺序运行五次：先看清规划和配置，再动设备；截图存证后恢复起点
+
+                  1     读取NetBox                  2    只预览配置                      3    恢复第3天基线                 4     下发并核验                   5    存证后恢复
+
+                 python day08_01_read_netbox.py   python day08_02_apply.py       python lab_baseline.py        python day08_02_apply.py      python lab_baseline.py
+
+                 运行前设置                            运行前设置                          运行前设置                        运行前设置                          运行前设置
+                 先填NetBox地址和Token                 APPLY_CONFIG = False           ACTION = 'restore'           APPLY_CONFIG = True            ACTION   保持 'restore'
+                 看到 / 生成                          看到 / 生成                        看到 / 生成                      看到 / 生成                        看到 / 生成
+                      终端打印两台摘要                        终端打印两份配置                        两台“基线已恢复”                    重新查询NetBox并渲染                 先截图并保存verify.txt
+
+                      work/netbox_plan.json                        、
+                                                      work/C8Kv1.cfg C8Kv2.cfg        两台“BGP基线为空”                  两台下发、保存、核验                    两台恢复，BGP为空
+
+                                                                                                                   work/<   设备>-verify.txt
+                  对应必交结果1                          对应必交结果1                        对应必交结果2                      对应必交结果2                        对应必交结果3
+
+
+
+                两台C8Kv当时的状态
+
+                                                                                                                              eBGP建立
+                              不连接设备                          不连接设备                          BGP为空                                                 BGP为空 · work证据保留
+                                                                                                                    各收对端1条/32 · ping 5/5
+
+
+                第2步与第4步运行的是同一个脚本，只改APPLY_CONFIG；第3、5步是单独运行的基线工具，下发脚本不会自动恢复设备。
+                第4步重新查询NetBox并生成cfg；预览确认后保持NetBox不变，若改了规划，先重新预览再下发。
+                下发失败：另一台可能已改，不自动回退。先排错、恢复管理连接，再恢复两台基线；确认BGP为空，重新预览后下发。
+
+
+
+
+                                                           图5 · 任务2的运行顺序与每一步的设备状态
+
+
+                提示                参考做法是在下发入口顶部放一个开关：APPLY_CONFIG = False只预览，改为
+               True才下发并核验；Python布尔值首字母大写。第2步和第4步运行同一个入口，第4步会
+               重新查询NetBox并重新生成cfg。预览确认后到下发期间保持NetBox不变；若修改了规
+               划，先重新预览再下发。NetBox中的线缆只用于任务1页面核对，程序不依据线缆生成配
+               置。
+
+
+
+                      必交内容
+                      本题须附以下代码和运行结果，逐项对应。
+
+                          代码                  day08_01_read_netbox.py 、 day08_02_apply.py 的完整内容。沿用
+
+                       的第3天渲染、下发代码若为本题做了修改（例如整理成可导入的函数、预览
+                       时写入cfg），一并附上；未修改的模板、bgp_verify.py和lab_baseline.py
+                       不重复附上。
+
+                          结果1 · 终端与文件截图                                      图5第1、2步：读取程序打印两行摘要；
+                         work/netbox_plan.json 的字段和值与下方一致（缩进和键顺序不限）；下发
+
+                       开关为False时打印两台完整配置，并生成 work/C8Kv1.cfg 、
+                         work/C8Kv2.cfg ，配置中没有GigabitEthernet1。
+
+                          结果2 · 终端与文件截图                                      图5第3、4步：先展示两台基线恢复成功、BGP为
+                       空；再展示两台“配置已下发并保存”和各自的核验摘要：邻居Prefixes为1，
+                       对端Loopback100的/32路由来自BGP、下一跳为对端Gi3，Loopback100源ping
+                       为5/5；最后附                             k/C8K 1
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/
+                                                                                 if t t                     k/C8K 2                    if t t 的内容截
+                                                                                                                                                                      12/19
+2026/12/13   晚上11:37                                                      年 月 日 · 作业详情
+                                                                       2026 11 25
+                      为5/5；最后附 work/C8Kv1-verify.txt 、 work/C8Kv2-verify.txt 的内容截
+                      图。
+
+                       结果3 · 终端输出截图                图5第5步：保存结果2的截图与原文后，再次恢复基
+                      线，两台均显示基线已恢复、BGP基线为空。
+
+
+
+                预期输出             结果1① · 图5第1步：在Linux终端的day08目录运行读取程序，确认规划来
+               自本次NetBox查询。
+
+                             Linux · day08目录执行
+
+
+                  python day08_01_read_netbox.py
+
+
+
+                             day08_01_read_netbox.py · 终端摘要
+
+
+                  C8Kv1 host=10.1.1.1 AS=65001 neighbor=172.16.2.2 remote_as=65002
+                  C8Kv2 host=10.1.1.2 AS=65002 neighbor=172.16.2.1 remote_as=65001
+
+
+
+                生成文件内容               结果1① · 同一次运行生成 work/netbox_plan.json ，完整内容如下。
+               它是两台设备规划字典组成的列表，与图4的键一一对应；它只供核对，后面的步骤不读
+               取它。
+
+                             work/netbox_plan.json · 生成文件内容
+
+
+                  [
+                       {
+                           "name": "C8Kv1",
+                           "host": "10.1.1.1",
+                           "interfaces": [
+                            {
+                                "name": "GigabitEthernet3",
+                                "address": "172.16.2.1",
+                                "mask": "255.255.255.0",
+                                "description": "EBGP-TO-C8Kv2"
+                            },
+                            {
+                       本期课程         课程日历                                                 中文
+                                "name": "Loopback100",
+                                "address": "10.101.1.1",
+                                "mask": "255.255.255.255",
+                                "description": "BGP-PREFIX"
+                            }
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/                          13/19
+2026/12/13   晚上11:37                                                      年 月 日 · 作业详情
+                                                                       2026 11 25
+                           ],
+                           "local_as": 65001,
+                           "router_id": "10.101.1.1",
+                           "neighbors": [
+                               {
+                                   "peer_ip": "172.16.2.2",
+                                   "remote_as": 65002
+                               }
+                           ],
+                           "networks": [
+                               {
+                                   "prefix": "10.101.1.1",
+                                   "mask": "255.255.255.255"
+                               }
+                           ]
+                       },
+                       {
+                           "name": "C8Kv2",
+                           "host": "10.1.1.2",
+                           "interfaces": [
+                               {
+                                   "name": "GigabitEthernet3",
+                                   "address": "172.16.2.2",
+                                   "mask": "255.255.255.0",
+                                   "description": "EBGP-TO-C8Kv1"
+                               },
+                               {
+                                   "name": "Loopback100",
+                                   "address": "10.102.2.2",
+                                   "mask": "255.255.255.255",
+                                   "description": "BGP-PREFIX"
+                               }
+                           ],
+                           "local_as": 65002,
+                           "router_id": "10.102.2.2",
+                           "neighbors": [
+                               {
+                                   "peer_ip": "172.16.2.1",
+                                   "remote_as": 65001
+                               }
+                           ],
+                         " t       k " [
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/                     14/19
+2026/12/13   晚上11:37                                                      年 月 日 · 作业详情
+                                                                       2026 11 25
+                           "networks": [
+                               {
+                                   "prefix": "10.102.2.2",
+                                   "mask": "255.255.255.255"
+                               }
+                           ]
+                       }
+                  ]
+
+
+
+                预期输出                结果1② · 图5第2步：在Linux终端的day08目录，下发开关保持False，运
+               行下发入口。终端依次打印两台的完整配置，同时写入work/C8Kv1.cfg、
+               work/C8Kv2.cfg；这一步不连接路由器。配置内容与第二部分第3天同一规划的结果一
+               致，空行和缩进可不同。
+
+                               Linux · day08目录执行
+
+
+                  python day08_02_apply.py
+
+
+
+                               day08_02_apply.py · 只预览时的终端输出
+
+
+                  C8Kv1 AS65001 配置已生成
+                  interface GigabitEthernet3
+                   description EBGP-TO-C8Kv2
+                   ip address 172.16.2.1 255.255.255.0
+                   no shutdown
+                   exit
+                  interface Loopback100
+                   description BGP-PREFIX
+                   ip address 10.101.1.1 255.255.255.255
+                   no shutdown
+                   exit
+
+
+                  router bgp 65001
+                   bgp router-id 10.101.1.1
+                   bgp log-neighbor-changes
+                   neighbor 172.16.2.2 remote-as 65002
+                   address-family ipv4 unicast
+                       neighbor 172.16.2.2 activate
+                       network 10.101.1.1 mask 255.255.255.255
+                   exit-address-family
+                   exit
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/                     15/19
+2026/12/13   晚上11:37                                                      年 月 日 · 作业详情
+                                                                       2026 11 25
+
+
+
+                  C8Kv2 AS65002 配置已生成
+                  interface GigabitEthernet3
+                   description EBGP-TO-C8Kv1
+                   ip address 172.16.2.2 255.255.255.0
+                   no shutdown
+                   exit
+                  interface Loopback100
+                   description BGP-PREFIX
+                   ip address 10.102.2.2 255.255.255.255
+                   no shutdown
+                   exit
+
+
+                  router bgp 65002
+                   bgp router-id 10.102.2.2
+                   bgp log-neighbor-changes
+                   neighbor 172.16.2.1 remote-as 65001
+                   address-family ipv4 unicast
+                       neighbor 172.16.2.1 activate
+                       network 10.102.2.2 mask 255.255.255.255
+                   exit-address-family
+                   exit
+
+
+
+                预期输出            结果2① · 图5第3步：在Linux终端的day08目录恢复第3天基线。使用第6天
+               答案包的lab_baseline.py时，把ACTION改为'restore'后运行。看到两台都恢复成功、
+               BGP为空，再进行下一步。
+
+                           Linux · day08目录执行
+
+
+                  python lab_baseline.py
+
+
+
+                           lab_baseline.py · 下发前恢复结果
+
+
+                  C8Kv1 基线已恢复
+                  C8Kv1 BGP基线为空
+                  C8Kv2 基线已恢复
+                  C8Kv2 BGP基线为空
+
+
+
+                预期输出            结果2② · 图5第4步：在Linux终端的day08目录，把下发开关改为True后再
+               运行下发入口。程序会重新查询NetBox、重新预览（终端先打印与结果1②相同的配置，
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/                     16/19
+2026/12/13   晚上11:37                                                        年 月 日 · 作业详情
+                                                                         2026 11 25
+               此处省略），然后下发、保存、核验。下面摘录预览之后的下发与核验部分；两台下发行
+               的先后顺序可能不同。
+
+                           Linux · day08目录执行
+
+
+                  python day08_02_apply.py
+
+
+
+                           day08_02_apply.py · 下发保存及业务核验
+
+
+                  ==================== 配置下发 ====================
+                  Device         Status
+                  C8Kv1          配置已下发并保存
+                  C8Kv2          配置已下发并保存
+
+
+                  ==================== C8Kv1 业务核验 ====================
+                  BGP邻居
+                  Peer IP                 Remote AS          Prefixes
+                  172.16.2.2              65002              1
+
+
+                  BGP路由
+                  Prefix                        Protocol           Next Hop
+                  10.102.2.2/32                 BGP                172.16.2.2
+
+
+                  连通性
+                  Source                  Target                   Ping
+                  Loopback100             10.102.2.2               5/5
+
+
+                  核验原文已保存：work/C8Kv1-verify.txt
+
+
+                  ==================== C8Kv2 业务核验 ====================
+                  BGP邻居
+                  Peer IP                 Remote AS          Prefixes
+                  172.16.2.1              65001              1
+
+
+                  BGP路由
+                  Prefix                        Protocol           Next Hop
+                  10.101.1.1/32                 BGP                172.16.2.1
+
+
+                  连通性
+                  Source                  Target                   Ping
+                  Loopback100             10.101.1.1               5/5
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/                       17/19
+2026/12/13   晚上11:37                                                      年 月 日 · 作业详情
+                                                                       2026 11 25
+
+
+                  核验原文已保存：work/C8Kv2-verify.txt
+
+
+
+                生成的核验文件内容                     结果2② · 同一次运行生成 work/C8Kv1-verify.txt 与
+                work/C8Kv2-verify.txt 。文件开头写设备名和管理地址，后面按下表四条命令分段，先
+
+               写命令，再保存设备返回的完整原文；不能只把终端摘要复制进去。BGP收敛期间的早期
+               Idle或路由未就绪记录可以保留，最后一轮必须成功。
+
+
+                 核验项目                                   work/C8Kv1-verify.txt       work/C8Kv2-verify.txt
+                                                       C8Kv1 · 10.1.1.1             C8Kv2 · 10.1.1.2
+
+                 BGP邻居                                  show ip bgp summary         show ip bgp summary
+                                                       保留完整邻居表：对端                   保留完整邻居表：对端
+                                                       172.16.2.2、AS65002、          172.16.2.1、AS65001、
+                                                       State/PfxRcd为1。              State/PfxRcd为1。
+
+                 BGP前缀                                  show ip bgp 10.102.2.2      show ip bgp 10.101.1.1
+                                                       保留对端10.102.2.2/32            保留对端10.101.1.1/32
+                                                       的BGP路径详情。                    的BGP路径详情。
+
+
+                 路由来源与下一跳                               show ip route               show ip route
+                                                        10.102.2.2                  10.101.1.1
+                                                       保留完整路由详情：                    保留完整路由详情：
+                                                       Known via为bgp 65001，         Known via为bgp 65002，
+                                                       下一跳为172.16.2.2。              下一跳为172.16.2.1。
+
+                 源地址ping                                ping 10.102.2.2 source      ping 10.101.1.1 source
+                                                        Loopback100 repeat 5        Loopback100 repeat 5
+                                                       保留源地址10.101.1.1和             保留源地址10.102.2.2和
+                                                       成功率5/5的完整返回。                 成功率5/5的完整返回。
+
+
+                预期输出            结果3 · 图5第5步：保存结果2的截图与verify.txt后，在Linux终端的
+               day08目录再次运行基线工具（ACTION仍为'restore'）。它只恢复设备，不删除work中的
+               文件。
+
+                           Linux · day08目录执行
+
+
+                  python lab_baseline.py
+
+
+
+                           lab_baseline.py · 核验结束后的恢复结果
+
+
+                  C8Kv1 基线已恢复
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/                                         18/19
+2026/12/13   晚上11:37                                                      年 月 日 · 作业详情
+                                                                       2026 11 25
+
+                  C8Kv1 BGP基线为空
+                  C8Kv2 基线已恢复
+                  C8Kv2 BGP基线为空
+
+
+
+
+        作业标准
+        1. 提供完整的代码，文件名可自定，文件之间的导入和引用须保持一致。
+
+        2. 提供在课堂Linux环境中运行效果的截图，包含题目要求的输入与结果。
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/25/                     19/19
+

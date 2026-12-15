@@ -1,0 +1,18 @@
+{
+  "homework_bgp": {
+    "local_as": 65001,
+    "router_id": "10.101.1.1",
+    "neighbors": [
+      {
+        "peer_ip": "172.16.2.2",
+        "remote_as": 65002
+      }
+    ],
+    "networks": [
+      {
+        "prefix": "10.101.1.1",
+        "mask": "255.255.255.255"
+      }
+    ]
+  }
+}
