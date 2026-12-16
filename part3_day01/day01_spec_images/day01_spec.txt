@@ -1,0 +1,453 @@
+2026/12/14   中午12:00                                                      年 月 日 · 作业详情
+                                                                       2026 11 26
+
+
+
+
+        返回月历
+
+
+
+
+               作业详情
+
+
+
+         2026年11月26日 · API系统联动 第1天
+         已有 10 位学员提交，其中 10 份获得 A / A-。
+                本期课程  课程日历                                                                  中文
+
+
+
+
+                  提交作业
+
+             仅支持 DOCX，单个文件最大 20 MB。
+             请尽量压缩文档中的图片，减少文件大小，并确保截图文字清晰后再上传。
+
+
+
+                选择文件        尚未选择文件                                                       提交作业
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/26/                             1/9
+2026/12/14   中午12:00                                                      年 月 日 · 作业详情
+                                                                       2026 11 26
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/26/                     2/9
+2026/12/14   中午12:00                                                                           年 月 日 · 作业详情
+                                                                                            2026 11 26
+
+
+         API 开发与系统联动第1天作业
+
+
+              本次作业目标
+
+              用 Requests 从两类 HTTP 页面取数：一类是公开网页，一类是需要认证的设备
+              命令页。分两个任务完成：任务1把进化论 2026 年的课程目录采集成 Excel 工
+              作表，任务2从 C8Kv1 的 HTTPS 命令页读取 show inventory，解析成硬件清单
+              打印到终端。
+
+
+
+              两个任务，两份成品
+              左侧从公开网页采集年度目录并写入 Excel；右侧用 HTTPS Basic 认证读取 C8Kv1 命令页，解析出硬件清单
+
+
+               任务1 · 进化论 2026 年目录 → Excel                                                    任务2 · C8Kv1 show inventory → 硬件清单
+
+                数据来源 · 公开网页                                                                    数据来源 · C8Kv1 命令页
+
+                URL                 https://vip.qytang.com/evolution/                          URL         https://10.1.1.1/level/15/exec/-/show/inventory/CR
+                访问方式                Requests GET，无需登录                                          认证方式        HTTPS Basic · admin / Cisc0123
+
+
+
+                        取回页面                                                                         带认证请求命令页
+                    1                                                                          1
+                        requests.get(URL)，状态码 200 后再解析                                               requests.get(URL, auth=(用户名, 密码))，200 后继续
+
+
+
+                        定位 2026 年课程卡片                                                                从 HTML 取出命令回显
+                    2                                                                          2
+                        Beautiful Soup 逐张查看课程卡片，只留 2026 年的期次                                         页面外层是表单和链接，只取 show inventory 原文
+
+
+
+                        从同一张卡片拆出三项                                                                   交给 NTC-Templates 解析
+                    3                                                                          3
+                        标题 → 期号、主题；“N 条录像” → 录像条数                                                    parse_output(platform="cisco_ios", command="show inventory")
+
+
+                        排序并写入工作表                                                                     按 NAME、PID、SN 打印
+                    4                                                                          4
+                        按期号升序，openpyxl 逐行追加，期号和条数存整数                                                 全部部件逐行打印；SN 为空的部件也保留一行
+
+
+
+                成品 · 进化论2026.xlsx（工作表 2026）                                                             成品 · 课堂 Linux 终端
+
+                            A                            B                          C         $ python day01_02_inventory.py
+                1       期号           主题                                         录像条数          NAME                         PID                SN
+                2               7    SONiC CLI 与 EVPN-VXLAN 配置实战                        1     Chassis                      C8000V             951723SYHQX
+
+                3               8    NVIDIA SuperPOD B200 与 GB200 NVL72 参考架构            5
+                                                                                              module R0                    C8000V             JAB1303001C
+                                                                                              module F0                    C8000V             —
+                4               9    Hermes Agent 与钉钉 CLI 智能问答机器人                       2
+
+                ⋮       …            共 18 期，按期号 1 → 18 排列                       …
+                                                                                                                                    SN 为空的 module F0 仍占一行；序列号以本机为准
+
+
+
+
+               交付           day01_01_catalog.py       进化论2026.xlsx      工作表截图                交付      day01_02_inventory.py           终端清单截图
+
+
+
+
+                                                          图1 · 两个任务各自的数据来源、处理步骤和成品
+
+
+         文件命名说明 下文文件名仅供参考，可以自定；改名后，导入、路径及配置中的引用须保持一致。
+
+
+
+
+                        任务1 · 采集进化论年度目录，导出 Excel
+
+
+                        主要任务
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/26/                                                                                                 3/9
+2026/12/14   中午12:00                                                                                 年 月 日 · 作业详情
+                                                                                              2026 11 26
+                   编写 day01_01_catalog.py ：请求 教主技术进化论 公开目录页，从每张 2026 年
+                   的课程卡片取出期号、主题和录像条数，按期号从小到大写入 进化论2026.xlsx ，
+                   每期一行。
+
+
+
+                文件安排                      本题新写1个程序，运行后生成1个 Excel 文件。
+
+
+                 文件（参考名）                                                                         负责什么
+
+                  day01_01_catalog.py                                                            新写程序：请求目录页，解析 2026 年
+                                                                                                 的课程卡片，写出工作表并在终端打印
+                                                                                                 期数和录像总数。
+
+                  进化论2026.xlsx                                                                   生成文件：表头一行加每期一行，三列
+                                                                                                 依次为期号、主题、录像条数。
+
+
+               目录页上每期课程是一张卡片。图2以第 8 期为例：标题里同时含年份、期号和主
+               题，录像条数是卡片右侧“5 条录像”中的数字；三处取值属于同一张卡片，合起来
+               就是工作表的一行。
+
+
+                  从一张课程卡片到工作表的一行
+                  上图为 2026-11-21 截取的进化论页面（第 8、9 期）；下方以第 8 期为例，说明三列各自取自卡片的哪一处
+
+
+
+                                      1
+                                                                                                                              2
+
+
+
+
+                  ① 卡片标题（h3）：一段文字里同时含年份、期号和主题
+
+                   教主技术进化论                2026     第8期        ：   NVIDIA SuperPOD B200 与 GB200 NVL72 参考架构
+
+
+                                  年份：只保留 2026                                主题：冒号后的完整文字
+                                                 期号 → 8（整数）
+
+
+                  ② 录像信息：数字和“条录像”在同一处
+
+                                                                                     同一张卡片的 HTML 结构（节选，开发者工具可查看）
+                   5        条录像
+                                                                              <article data-catalog-course>
+
+                  录像条数 → 5（整数）
+                                                                                <h3>教主技 化术进 论 2026   第 期：8    NVIDIA SuperPOD …</h3>
+                                                                                <div class="public-course-table-facts">
+                                                                                               条 像
+                                                                                  <span><b>5</b> 录 </span>
+                                                                                </div>
+                                                                              </article>
+
+
+
+                  ③ 两处取值属于同一张卡片，写成工作表的一行
+
+                   A · 期号                 B · 主题                                                                C · 录像条数
+                                                                                                                                       期号和条数写成 int，
+                                  8       NVIDIA SuperPOD B200 与 GB200 NVL72 参考架构                                                 5    Excel 中右对齐显示
+
+
+
+
+                                                   图2 · 一张课程卡片上的三处取值，合成工作表的一行
+
+
+                指定技术                      Requests 取页面；Beautiful Soup 按卡片定位标题和录像信息；openpyxl
+               的 W kb k() 与 h t                                     d() 逐行写入                  第三部分环境已装                                         l 3 1 5
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/26/                                                                                     4/9
+2026/12/14   中午12:00                                                                 年 月 日 · 作业详情
+                                                                                  2026 11 26
+               的 Workbook() 与 sheet.append() 逐行写入。第三部分环境已装 openpyxl 3.1.5。
+
+
+                要求           只保留标题年份为 2026 的卡片；主题保留冒号后的完整文字。期号和录像条
+               数写成整数单元格，按期号的数值排序（1、2……10、11），不能按字符串排成 1、10、
+               11、2。录像条数必须与期号、主题取自同一张卡片。
+
+
+
+                   必交内容
+                   本题作业中必须附上以下代码和运行结果，逐项对应。
+
+                        代码             day01_01_catalog.py 的完整内容。
+
+                        结果1 · 终端输出截图                                运行 day01_01_catalog.py ：终端打印“N 期，M 条录
+                   像”，N、M 与当天网页一致。
+
+                        结果2 · Excel 截图                          打开 进化论2026.xlsx ：能看到“期号、主题、录像条
+                   数”表头，期号从 1 开始递增，且截图中至少有一期录像条数大于 1。
+
+
+
+                预期输出                 在课堂 Linux 的作业目录运行 python day01_01_catalog.py ，对应结果1；
+               终端只打印一行汇总，用于确认采到了全部期次。下面是 2026-11-21 的网页规模，期数
+               和条数以运行当天为准。
+
+                             day01_01_catalog.py · 终端输出
+
+
+                  18 期，23 条录像
+
+
+
+                生成文件内容                        用 Excel 或 WPS 打开同一目录下的 进化论2026.xlsx ，对应结果2；
+               图3是按 2026-11-21 页面生成的工作表，核对表头、排序、整数单元格和多条录像的期
+               次（第 8 期 5 条、第 9 期 2 条）。
+
+
+                  工作表参考：2026 年 18 期
+                  按 2026-11-21 的页面生成；学员以自己采集当天的页面为准，期数和条数可能增加
+
+
+                   进化论2026.xlsx · 工作表 2026                                                                第 1 行是表头
+                         A                                               B                        C       三列依次为 期号、主题、录像条数
+
+                   1    期号        主题                                                           录像条数
+
+                   2          1   Google A2UI：让智能体生成安全的交互界面                                           1   期号从小到大
+                                                                                                          按整数排序：1、2 … 10、11
+                   3          2   LangChain Deep Agents 与 Agent Skills                                1
+                                                                                                          不能出现 1、10、11、2 的字符串顺序
+                   4          3   OpenClaw 自动化运维实战                                                    1
+
+                   5          4   OpenTofu 基础架构即代码实战                                                  1
+                                                                                                          录像数逐期提取
+                   6          5   Cursor 高级技巧：Skills、SubAgents、Commands 与 Hooks                       1   第 8 期 5 条、第 9 期 2 条
+                                                                                                          截图中至少有一期多条录像
+                   7          6   英伟达交换机刷写 SONiC 系统实战                                                 1
+
+                   8          7   SONiC CLI 与 EVPN-VXLAN 配置实战                                         1
+                                                                                                          数值单元格是整数
+                   9         8    NVIDIA SuperPOD B200 与 GB200 NVL72 参考架构                             5
+                                                                                                          期号与条数右对齐显示
+                   10        9    Hermes Agent 与钉钉 CLI 智能问答机器人                                        2   主题保留冒号后的完整文字
+                   11        10   NVIDIA TensorRT-LLM 推理加速实战                                          1
+
+                   12        11   NVIDIA NIM AI 推理微服务                                                 1   终端同时打印汇总
+                   13        12   gNMIc、Prometheus 与 Grafana 网络指标监控                                   1   本次：18 期，23 条录像
+                                                                                                          数值随网站更新而变化
+                   14        13   Drain3 与 LogAI：AI 日志洞察实战                                            1
+
+                   15        14   NetClaw：面向网络运维的智能体系统                                                1
+
+                   16        15   人机协同 AIOps 智能 IaC CI/CD 流水线                                         1
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/26/                                                              5/9
+2026/12/14   中午12:00                                                                                    年 月 日 · 作业详情
+                                                                                                2026 11 26
+                   17          16   GPU-CUDA 恶意 DNS 检测加速实战                                                               1
+
+                   18          17   Supabase × AI：构建智能自动化运维平台                                                            1
+
+                   19          18   NetVerify：用 Batfish 让网络变更可证明                                                         1
+
+
+
+
+                                                 图3 · 进化论2026.xlsx 参考工作表（2026-11-21）
+
+
+
+
+                  任务2 · 读取 C8Kv 硬件清单
+
+
+                   主要任务
+
+                   编写 day01_02_inventory.py ：用 HTTPS Basic 认证请求 C8Kv1 的命令页执行
+                   show inventory，从返回的 HTML 中取出命令回显，用 NTC-Templates 解析后按
+                   NAME、PID、SN 三列打印全部部件。
+
+
+
+                文件安排                   本题新写1个程序 day01_02_inventory.py ，结果打印在终端，不生成文件。
+
+
+                实验准备                   课堂基线的 C8Kv1 关闭了 HTTP 服务。先 SSH 登录 C8Kv1（10.1.1.1，
+               admin / Cisc0123），在特权模式粘贴下面四行，开启 HTTPS 服务并使用本地账号认
+               证。
+
+                                C8Kv1# 实验准备                                                                                                                text
+
+
+                  configure terminal
+                  ip http secure-server
+                  ip http authentication local
+                  end
+
+
+               图4把请求和响应拆开：URL 路径本身就是要执行的命令， /level/15 要求账号具备
+               privilege 15（课程账号 admin 满足）；返回的是整页 HTML，命令原文只在最内
+               层的 PRE 中。
+
+
+                  从命令页 URL 到硬件清单
+                  C8Kv1 的 HTTP 服务把 URL 路径当作命令执行；回显包在 HTML 里，取出原文后交给 NTC-Templates
+
+
+                  ① 请求：URL 的每一段都有含义，认证信息放在请求头
+
+                   https://                    10.1.1.1      /level/15          /exec/-      /show/inventory   /CR
+
+                  HTTPS                       C8Kv1 管理地址    特权级 15             执行 EXEC 命令   命令词以 / 分隔          回车
+                  设备需 ip http secure-server   课程主机可直达       账号需 privilege 15   命令页入口        = show inventory   提交执行
+
+
+
+                    请求头 Authorization: Basic YWRtaW46Q2lzYzAxMjM= ← Requests 的 auth=(用户名, 密码) 自动生成：Base64(admin:Cisc0123)；设备用 ip http authentication local 核对本地账号
+
+
+
+                  ② 响应：HTML 外层是导航和表单，命令回显在最内层的 PRE 中
+
+                           C8Kv1 返回的 HTML（节选，module R0 两行省略；HTML 实体 &#34; 已还原为引号）
+
+                   <HTML><HEAD><TITLE>C8Kv1 /level/15/exec/-/show/inventory/CR</TITLE>
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/26/                                                                                                6/9
+2026/12/14   中午12:00                                                          y
+                                                                                                             年 月 日 · 作业详情
+                                                                                                        2026 11 26
+                   <BODY><H1>C8Kv1</H1><PRE>          ←   外层 PRE：导航链接 + 表单
+                   <A HREF=/level/15>Home</A> … <FORM METHOD=POST …>
+                   <H4>Output</H4><H5>Command was: show inventory</H5>
+                   <PRE><HR><INPUT TYPE=HIDDEN …>NAME: "Chassis", DESCR: "Cisco Catalyst 8000V Edge Chassis"
+                   PID: C8000V             , VID: V00     , SN: 951723SYHQX
+
+
+                   NAME: "module F0", DESCR: "Cisco Catalyst 8000V Edge Embedded Services Processor"
+                   PID: C8000V             , VID:         , SN:           ← SN 为空
+                   </DL><HR><PRE>command completed.</FORM>…</BODY></HTML>
+
+
+                                                                                                                                                绿色行 = 交给模板的命令原文
+
+
+                  ③ 解析与打印：模板返回字典列表，只用其中三个键
+
+                          parse_output(platform="cisco_ios", command="show inventory", data=原文)                            终端三列（序列号以本机为准）
+
+                   [{'name': 'Chassis', 'descr': '…', 'pid': 'C8000V', 'vid': 'V00', 'sn': '951723SYHQX'},       NAME             PID       SN
+                    {'name': 'module R0', … },                                                                   Chassis          C8000V    951723SYHQX
+                    {'name': 'module F0', 'descr': '…', 'pid': 'C8000V', 'vid': '', 'sn': ''}]                   module R0        C8000V    JAB1303001C
+                                                                                                                 module F0        C8000V    —
+
+
+
+                    空字符串的 SN 仍是一条记录：打印时保留整行，可用“—”占位；三列用 f-string 左对齐。
+
+
+
+
+                                                                  图4 · 从命令页 URL 到三列硬件清单
+
+
+                指定技术                  Requests 的 auth=(用户名, 密码) 完成 HTTPS Basic 认证，课堂设备是自
+               签证书，可用 verify=False ；Beautiful Soup 取命令回显；
+                ntc_templates.parse.parse_output(platform="cisco_ios", command="show inventory",
+                data=原文) 解析，按 NAME、PID、SN 三列左对齐打印。
+
+
+                要求           请求地址为 https://10.1.1.1/level/15/exec/-/show/inventory/CR 。交给模板的
+               必须是命令回显纯文本，不能把 HTML 标签或页面导航文字一起传入。打印全部部件，三
+               列表头为 NAME、PID、SN；SN 为空的部件也保留一行，空值用“—”显示。
+
+
+
+                   必交内容
+                   本题作业中必须附上以下代码和运行结果，逐项对应。
+
+                       代码              day01_02_inventory.py 的完整内容。
+
+                       结果1 · 终端输出截图                                    运行 day01_02_inventory.py ：截图包含运行命令、
+                   NAME/PID/SN 表头以及本机设备的全部部件，设备回显中 SN 为空的部件也
+                   要保留，SN 列显示“—”。
+
+
+
+                预期输出                  完成实验准备后，在课堂 Linux 的作业目录运行 python
+                day01_02_inventory.py ，对应结果1；用于确认命令原文被模板完整解析，空 SN 没有被
+
+               丢弃。逐行与自己设备的 show inventory 对照；下例的 module F0 没有序列号。
+
+                                 day01_02_inventory.py · 终端输出
+
+
+                  NAME                                                    PID                                    SN
+                  Chassis                                                 C8000V                                 951723SYHQX
+                  module R0                                               C8000V                                 JAB1303001C
+                  module F0                                               C8000V                                 —
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/26/                                                                                              7/9
+2026/12/14   中午12:00                                                      年 月 日 · 作业详情
+                                                                       2026 11 26
+
+
+
+
+        作业标准
+        1. 提供完整的代码，文件名可自定，文件之间的导入和引用须保持一致。
+
+        2. 提供在课堂Linux环境中运行效果的截图，包含题目要求的输入与结果。
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/26/                     8/9
+2026/12/14   中午12:00                                                      年 月 日 · 作业详情
+                                                                       2026 11 26
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/26/                     9/9
+
