@@ -1,0 +1,21 @@
+services:
+  api:
+    build: .
+    environment:
+      STATS_DIR: /host-stats
+    volumes:
+      - /proc/stat:/host-stats/stat:ro
+      - /proc/meminfo:/host-stats/meminfo:ro
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:stable-alpine
+    ports:
+      - "18443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./tls/server.crt:/etc/nginx/tls/server.crt:ro
+      - ./tls/server.key:/etc/nginx/tls/server.key:ro
+    depends_on:
+      - api
+    restart: unless-stopped

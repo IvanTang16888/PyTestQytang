@@ -1,0 +1,541 @@
+2026/12/17   下午3:46                                                       年 月 日 · 作业详情
+                                                                       2026 11 30
+
+
+
+
+        返回月历
+
+
+
+                      本期课程          课程日历                                                    中文
+               作业详情
+
+
+
+         2026年11月30日 · API系统联动 第3天
+         已有 9 位学员提交，其中 9 份获得 A / A-。
+
+
+
+
+                  提交作业
+
+             仅支持 DOCX，单个文件最大 20 MB。
+             请尽量压缩文档中的图片，减少文件大小，并确保截图文字清晰后再上传。
+
+
+
+                选择文件        尚未选择文件                                                       提交作业
+
+
+
+
+                                                                   查看当天上课
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/30/                             1/10
+2026/12/17   下午3:46                                                       年 月 日 · 作业详情
+                                                                       2026 11 30
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/30/                     2/10
+2026/12/17   下午3:46                                                                                    年 月 日 · 作业详情
+                                                                                               2026 11 30
+
+
+         API 开发与系统联动第3天作业
+
+
+              本次作业目标
+
+              把课堂 Linux 主机的 CPU 和内存利用率做成一个 HTTPS 查询接口，并让客户
+              端用课堂根证书验证服务器身份。分两个任务完成：任务1按 mpstat、free 的
+              口径，用 Python 读取 /proc 算出两个百分比；任务2用 QYT_NGINX 的脚本签
+              发域名证书，用 Docker Compose 启动 Nginx 和 FastAPI，再通过 HTTPS 查询
+              两个百分比。
+
+
+
+              一次请求经过哪些服务
+              客户端与两份 /proc 统计文件都在同一台课程 Linux；Compose 启动 Nginx 与 API 两个容器，TLS 只在客户端与 Nginx 之间
+
+
+              课程 Linux 宿主机（CentOS / Rocky / Ubuntu 任一）
+
+                 客户端 · day03_02_client.py                           Compose 工程 · compose.yaml（两项服务共用默认网络）
+
+                 Requests GET                                         nginx 容器 · nginx:stable-alpine                api 容器 · Dockerfile 构建
+
+                 https://fastapihomework.qytang.com:18443
+                                                            HTTPS      listen 443 ssl                               uvicorn 0.0.0.0:8000
+                 /api/system/usage                                                                           HTTP
+                                                                       ssl_certificate server.crt                   FastAPI 路由
+                 校验服务器证书：                                              ssl_certificate_key server.key               GET /api/system/usage
+                 verify="tls/ca.cer"
+                                                                       location /api/ {                             读取（容器内路径）
+                 通过校验后读取 CPU 和内存利用率
+                                                                         proxy_pass http://api:8000;                /host-stats/stat
+                                                                       }                                            /host-stats/meminfo
+                                                                       TLS 在这里终止，再把请求转给 api                         返回两个百分比的 JSON
+                         响应（数值随采样变化）
+
+                HTTP/1.1 200
+                {"cpu_percent": 13.3,                                      ./nginx.conf                                 Dockerfile
+                                                                           只读挂载为 conf.d/default.conf                    COPY day03_01_usage.py；CMD uvicorn
+                 "memory_percent": 33.5}
+
+                                                                           ./tls/server.crt · server.key              compose.yaml · services → api（节选）
+                                                                           只读挂载进 nginx 容器
+                                                                                                               volumes:
+                                                                                                                 - /proc/stat:/host-stats/stat:ro
+                                                                      ports: 18443 → nginx:443                   - /proc/meminfo:/host-stats/meminfo:ro
+                                                                    域名解析到运行 Compose 的宿主机
+
+
+
+
+               ① 客户端按证书中的域名访问 Nginx，使用 ca.cer 校验其身份
+                                                                                                                    宿主机内核统计
+               ② Compose 将宿主机的 18443 端口转发到 nginx 容器的 443
+
+                                                                                                                    /proc/stat         所有 CPU 的累计节拍
+               ③ Nginx 用 server.crt / server.key 完成 TLS，按 /api/ 转发到 http://api:8000
+                                                                                                                    /proc/meminfo      MemTotal、MemAvailable
+               ④ 服务名 api 由 Compose 网络解析，HTTP 明文只在容器网络内
+                                                                                                                    Linux 内核在读取时提供当前统计值
+               ⑤ FastAPI 读取只读挂载的宿主机 /proc 文件，算出两个百分比返回
+
+
+
+
+                                                            图1 · 一次查询经过的端口、容器和宿主机文件
+
+
+        容器怎样读到宿主机的数据？ Dockerfile 把采集程序装进镜像。Compose 启动 api 容器
+        时，根据 volumes 建立只读挂载。以 /proc/stat:/host-stats/stat:ro 为例，左边是宿
+        主机文件，中间是程序在容器里打开的路径，末尾的 ro 表示只读。每次查询，程序通过
+        这两个挂载点读取宿主机当前的 CPU 计数和内存数据。
+
+         文件命名说明 下文文件名仅供参考，可以自定；改名后，导入、路径及配置中的引用须保持一致。
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/30/                                                                                           3/10
+2026/12/17   下午3:46                                                                                                                            年 月 日 · 作业详情
+                                                                                                                                       2026 11 30
+
+
+                 任务1 · 采集 Linux 主机的 CPU 和内存利用率
+
+
+                   主要任务
+                   先在宿主机用 mpstat 和 free -m 看清两个指标的统计口径，再编写
+                          day03_01_usage.py ：读取 /proc/stat 和 /proc/meminfo ，算出整机 CPU 利用率
+
+                   和内存利用率，结果与命令行接近。
+
+
+
+                文件安排                               本题新写1个程序 day03_01_usage.py ：在宿主机直接运行时打印两个百分
+               比；任务2的 API 服务要用同样的计算，可以把 FastAPI 路由直接写在这个文件里，也
+               可以另写文件导入它。
+
+
+                实验准备                                 mpstat 来自 sysstat 包。课堂 Linux 未安装时，按系统执行下表中的一
+
+               条命令。
+
+
+                 系统                                                                                                                           安装 sysstat
+
+                 Rocky Linux / CentOS Stream                                                                                                  sudo dnf install -y sysstat
+
+
+                 CentOS 7                                                                                                                     sudo yum install -y sysstat
+
+
+                 Ubuntu                                                                                                                       sudo apt install -y sysstat
+
+
+               图2把命令行与程序的口径对齐：CPU 利用率等于 100 减去空闲占比，程序相隔 1
+               秒读两次 /proc/stat 第一行，用两次差值计算；内存利用率用总量减去可用量
+               （available），不用 free 列。
+
+
+                  两个百分比从哪里来
+                  命令行用来核对口径，Python 读取同一组内核计数；两边各自采样 1 秒，数值接近即可（以下数字为示例）
+
+
+                  CPU 利用率                     Rocky / CentOS Stream        sudo dnf install -y sysstat                    CentOS 7      sudo yum install -y sysstat      Ubuntu   sudo apt install -y sysstat
+
+                                   宿主机终端（核对用）
+                                                                                                                                                                                          CPU%
+                      $ LC_ALL=C mpstat 1 1
+                                                                                                                                                                                          = 100 − %idle
+                      Linux 5.14.0-427.33.1.el9_4.x86_64 (host)                 11/21/2026         _x86_64_        (64 CPU)
+                      21:10:01         CPU         %usr    %nice   %sys %iowait             %irq     %soft       %steal   %guest     %gnice    %idle                                      = 100 − 86.54
+                      Average:         all         2.72     0.00   6.39         0.03        0.06         0.06      0.00       4.20     0.00    86.54                                      = 13.46
+
+
+                                   Python：/proc/stat 第一行，相隔 1 秒读两次（前 8 列是互不重复的节拍）
+                                                                                                                                                                                          Δtotal = 前 8 列之和
+                                    user     nice system     idle iowait irq softirq steal | guest gnice                                                                                  = 6420
+                      t0     cpu   1000        0      800 20000      10    50          20          0 |     600       0                                                                    busy = 1 − Δidle / Δtotal
+                      t1     cpu   1440        0     1210 25560      12    54          24          0 |     870       0
+                                                                                                                                                                                          = 1 − 5560 / 6420
+                      Δ             440        0      410 5560       2     4           4       0
+                                                                                                                                                                                          = 13.4 %
+
+
+                      guest、guest_nice 已经计入 user、nice，总和不再加这两列；iowait 不算空闲，和 mpstat 的 100 − %idle 口径一致。
+
+
+
+
+                  内存利用率
+
+                                   宿主机终端（核对用）                                                                                                                    Python：/proc/meminfo（单位 kB）
+
+                      $ free -m                                                                                                                          MemTotal:        65320460 kB
+                                           total            used          free         shared       buff/cache        available                          MemFree:          7911608 kB
+                      Mem:                 63789           21458          7726               946            36590          42331                         MemAvailable:    43354584 kB
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/30/                                                                                                                                                  4/10
+2026/12/17   下午3:46                                                                         年 月 日 · 作业详情
+                                                                                         2026 11 30
+                      Swap:         32211      875     31336                                     Buffers: …   Cached: …
+
+
+
+
+                       内存% = (总量 − 可用量) / 总量 × 100
+
+                       free -m   ： (63789 − 42331) / 63789 × 100 ≈ 33.6                                                     用 available（含可回收缓存），
+
+                       /proc/meminfo  ： (65320460 − 43354584) / 65320460 × 100 ≈ 33.6                                                   不用 free 列
+
+
+
+                  API   返回时保留⼀位⼩数：{"cpu_percent": 13.4, "memory_percent": 33.6}
+
+
+                                                     图2 · 两个百分比各自的来源与算法（数字为示例）
+
+
+                指定技术                        Linux /proc/stat 、 /proc/meminfo ；Python 标准库读取文本、
+                time.sleep(1) 采样。
+
+
+                要求               CPU 统计所有逻辑 CPU（ /proc/stat 中以 cpu 开头的汇总行），总节拍取前 8
+               列之和，guest 两列已计入 user、nice，不再累加；CPU 利用率（%）= (1 − Δidle /
+               Δtotal) × 100。内存利用率 = (MemTotal − MemAvailable) / MemTotal × 100。两个值
+               都保留一位小数，键名为 cpu_percent 和 memory_percent 。
+
+
+
+                   必交内容
+                   本题作业中必须附上以下代码和运行结果，逐项对应。
+
+                         代码                 day03_01_usage.py 的完整内容。
+
+                         结果1 · 终端输出截图                             在宿主机依次执行 LC_ALL=C mpstat 1 1 和 free -
+                        m ：能看到 %idle 列以及 total、available 两列。
+
+                         结果2 · 终端输出截图                             紧接着运行 day03_01_usage.py ：打印 cpu_percent
+                      和 memory_percent，用 total、available 核对内存百分比，用 100 −
+                      %idle 核对 CPU 百分比。两次采样各取自己的时间窗口，负载变化时数值会
+                      不同。
+
+
+
+                预期输出                        在宿主机终端执行下面第一条命令，对应结果1，读取最后一行的 %idle；
+               下面是 Rocky Linux 9 的格式示例，数值随负载变化。
+
+                                  宿主机终端 · CPU 口径                                                                                            Shell
+
+
+                 LC_ALL=C mpstat 1 1
+
+
+
+                                  LC_ALL=C mpstat 1 1 · 终端输出（示例）
+
+
+                 Linux 5.14.0-427.33.1.el9_4.x86_64 (host)                                      11/21/2026                _x86_64_       (64 CPU)
+
+
+                 21:10:01                     CPU              %usr     %nice           %sys %iowait              %irq      %soft     %steal        %g
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/30/                                                                                     5/10
+2026/12/17   下午3:46                                                           年 月 日 · 作业详情
+                                                                        2026 11 30
+                   21:10:02         all        2.72       0.00         6.39       0.03     0.06     0.06    0.00
+                   Average:         all        2.72       0.00         6.39       0.03     0.06     0.06    0.00
+
+                                                                                                                      
+
+
+
+                预期输出            再执行第二条命令，同样对应结果1，取 Mem 行的 total 和 available。
+
+                           宿主机终端 · 内存口径                                                                        Shell
+
+
+                   free -m
+
+
+                           free -m · 终端输出（示例）
+
+
+                                       total              used             free          shared   buff/cache     avail
+                   Mem:                63789             21646             7508             954        36628           4
+                   Swap:               32211                875           31336
+
+                                                                                                                      
+
+
+
+                预期输出            在宿主机的作业目录运行 python day03_01_usage.py ，对应结果2；用于确
+               认程序算出的两个值与命令行口径一致。按上面的 free -m 算得 (63789 − 42142) /
+               63789 ≈ 33.9%。
+
+                           day03_01_usage.py · 终端输出（示例）
+
+
+                   {'cpu_percent': 15.1, 'memory_percent': 34.0}
+
+
+
+
+                   任务2 · 用课堂 CA 签发域名证书并提供 HTTPS 查询
+
+
+                   主要任务
+
+                   运行给定脚本为 fastapihomework.qytang.com 签发证书。用 Docker Compose 启
+                   动 Nginx 和 FastAPI，编写 day03_02_client.py ，用 ca.cer 验证服务器。客户
+                   端读取 GET /api/system/usage 返回的 JSON，从 cpu_percent 和
+                      memory_percent      取出两个百分比并显示。
+
+
+
+                文件安排            在同一作业目录复用 day03_01_usage.py ，新写两个 Docker 构建文件、
+               Compose 配置、Nginx 配置和客户端。图3左侧是签发并复制证书后的目录，右侧是证书
+               来源。
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/30/                                                       6/10
+2026/12/17   下午3:46                                                               年 月 日 · 作业详情
+                                                                             2026 11 30
+
+
+
+                  作业工程与签发仓库
+                  右侧是课堂提供的签发工具。临时容器运行脚本后，将左侧 tls/ 中的三个文件留给 Nginx 和客户端。
+
+
+                   作业目录                                                                课堂签发仓库 · 只读挂载
+
+                      ./    当前目录，名称自定                                                  /QYT_NGINX/
+                           day03_01_usage.py    复用任务1，提供 CPU 和内存查询                          cfssl/               签发工具目录
+
+                           Dockerfile           构建 FastAPI 镜像，启动 Uvicorn                        auto_cert.py     课堂提供的签发脚本
+
+                           .dockerignore        构建镜像时排除 tls/ 和缓存                                ca.cer           仓库提供的课堂根证书
+
+                           compose.yaml         启动两个服务，设置端口与挂载
+
+                           nginx.conf           配置域名、HTTPS 与 /api/ 转发
+
+                           day03_02_client.py   验证服务器证书，查询两项利用率
+
+                           tls/                 签发后准备的三个文件
+
+                                  server.crt    Nginx 出示的域名证书
+                                                                                       复制到作业目录
+                                  server.key    Nginx 使用的服务器私钥                         临时容器签出 server.crt 和 server.key。
+
+                                  ca.cer        客户端用于验证服务器的课堂根证书                       ca.cer 来自 cfssl/。三者都放入左侧的 tls/。
+
+
+
+
+                                                图3 · 作业目录与签发仓库中的文件位置
+
+
+                实验准备                  在自己的课堂 Linux 上使用 QYT_NGINX。若缺少仓库，先执行 sudo git
+                clone https://github.com/collinsctk/QYT_NGINX.git /QYT_NGINX 。在自己的作业目录，
+               用普通账号创建 tls/ 。若 Docker 需要管理员权限，只给下面的 docker run 和后面
+               的 docker compose 加 sudo 。签发容器只读使用课堂仓库。提示“请输入域名”时填写
+                fastapihomework.qytang.com 。
+
+
+                              作业目录 · 用课堂脚本签发证书                                                                                Shell
+
+
+                 mkdir -p -m 700 tls
+                 docker run --rm -i -w /work/cfssl \
+                      -v /QYT_NGINX/cfssl:/course:ro -v "$PWD/tls:/out" \
+                      python:3.13-slim-bookworm sh -ec '
+                           umask 077
+                           cp /course/auto_cert.py /course/ca* /course/cfssl* .
+                           python3 auto_cert.py
+                           install -m 644 ../server.crt ca.cer /out/
+                           install -m 600 ../server.key /out/
+                      '
+
+
+               签发后，用同一个普通账号运行下面的证书校验命令和 Python 客户端。两张证书
+               的权限为 644 ，Nginx 使用的私钥 server.key 为 600 。
+
+
+                  从域名签发到 HTTPS 查询
+                  QYT_NGINX 提供签发脚本和课堂根证书。Nginx 在握手时出示服务器证书，客户端用根证书验证它。
+
+
+
+                      ① 用课堂脚本签发                           ② Nginx 使用服务器证书                         ③ 客户端信任课堂 CA
+
+                      在临时容器中运行                            证书中登记的域名（SAN）                            Requests 指定课堂根证书
+
+                      python3 auto_cert.py                fastapihomework.qytang.com               verify="tls/ca.cer"
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/30/                                                                  7/10
+2026/12/17   下午3:46                                                                      年 月 日 · 作业详情
+                                                                                   2026 11 30
+
+                      脚本提示输入域名时填写                              将证书和配套私钥挂入 nginx                   客户端校验证书签名链和访问域名
+
+                      fastapihomework.qytang.com               tls/server.crt   tls/server.key    通过后读取 CPU 和内存利用率
+
+
+
+
+                      客户端查询
+
+
+                       GET     https://fastapihomework.qytang.com:18443/api/system/usage
+
+                      域名解析到实验主机，Nginx 转发请求。成功时返回 HTTP 200 和两项利用率。
+
+
+
+
+                                             图4 · 签一次域名证书，Nginx 和客户端分别用哪些文件
+
+
+                提示            在运行客户端的机器上，将 fastapihomework.qytang.com 解析到启动 Compose
+               的 Linux 主机。可在 /etc/hosts 写入以下一行，将示例 IP 换成自己的实验主机
+               IP。
+
+                               客户端 /etc/hosts · 示例
+
+
+                   196.21.5.228 fastapihomework.qytang.com
+
+
+
+                指定技术                 Nginx 在 443 端口终止 HTTPS，Compose 将宿主机 18443 端口映射到
+               nginx 的 443 端口。客户端用 Requests 访问
+                https://fastapihomework.qytang.com:18443/api/system/usage ， verify                              指向
+                tls/ca.cer 。
+
+
+
+                   必交内容
+                   本题作业中必须附上以下代码和运行结果，逐项对应。
+
+                        代码            Dockerfile 、 .dockerignore 、 compose.yaml 、 nginx.conf 、
+
+                       day03_02_client.py 的完整内容。任务1的程序可直接复用。
+
+                        结果1 · 证书校验截图                     用课堂根证书验证服务器证书，结果为 OK。
+
+                        结果2 · 服务状态截图                     Compose 显示 api 和 nginx 均在运行。
+
+                        结果3 · 客户端截图                     按域名发起查询，证书校验通过，收到 HTTP 200 并显
+                      示 CPU、内存两个百分比。
+
+
+
+                预期输出                 在作业目录执行以下命令，对应结果1。
+
+                               作业目录 · 用课堂 CA 验证服务器证书                                                                 Shell
+
+
+                   openssl verify -CAfile tls/ca.cer -verify_hostname fastapihomework.qytang.co
+
+                                                                                                                            
+
+
+
+                                         l         if   预期输出
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/30/                                                             8/10
+2026/12/17   下午3:46                                                       年 月 日 · 作业详情
+                                                                       2026 11 30
+                           openssl verify · 预期输出
+
+
+                 tls/server.crt: OK
+
+
+
+                提示        如果之前已签发过证书，普通账号读证书时遇到 Permission denied ，在自己
+               的作业目录执行下面两行，再运行上方校验命令。原来的证书可继续使用。
+
+                           已有证书 · 修复读取权限                                                 Shell
+
+
+                 sudo chown "$(id -u):$(id -g)" tls
+                 sudo chmod 644 tls/server.crt tls/ca.cer
+
+
+
+                预期输出            在作业目录启动 Compose 并查看服务状态，对应结果2。
+
+                           作业目录 · 启动服务并查看状态                                              Shell
+
+
+                 docker compose up -d --build
+                 docker compose ps --format '{{.Service}} {{.State}}'
+
+
+                           docker compose ps · 预期输出
+
+
+                 api running
+                 nginx running
+
+
+
+                预期输出            在客户端运行 python day03_02_client.py ，对应结果3。若服务刚启动时
+               收到 502，等几秒再运行客户端。CPU 和内存百分比随采样时刻变化。
+
+                           day03_02_client.py · 预期输出示例
+
+
+                 HTTP 200       CPU 13.8%       内存 34.3%
+
+
+
+
+        作业标准
+        1. 提供完整的代码，文件名可自定，文件之间的导入和引用须保持一致。
+
+        2. 提供在课堂Linux环境中运行效果的截图，包含题目要求的输入与结果。
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/30/                             9/10
+2026/12/17   下午3:46                                                       年 月 日 · 作业详情
+                                                                       2026 11 30
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/30/                     10/10
+
