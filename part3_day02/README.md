@@ -7,7 +7,7 @@
 | `day02_01_acl.py` | 任務2：用同一個 Requests Session 依序 ① POST `/api/tokenservices` 取得 X-Auth-Token ② POST `/api/objects/networkobjects` 建立主機對象 H15_WEB（192.168.15.20） ③ POST `/api/access/in/outside/rules` 建立 permit 172.16.1.1 → object H15_WEB tcp/443 |
 | `day02_spec_images/` | 題目 PDF 與文字版 |
 
-任務1 預配（QYTASA，`ssh admin@10.1.1.10`，密碼與 enable 密碼都是 `Cisc0Net.com!`；重新部署後要再做一次）：
+任務1 預配（QYTASA，`ssh admin@10.1.1.10`，登入與 enable 密碼見課程實驗室說明；重新部署後要再做一次）：
 
 ```
 configure terminal
