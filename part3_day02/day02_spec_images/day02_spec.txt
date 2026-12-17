@@ -1,0 +1,462 @@
+2026/12/15   晚上11:45                                                      年 月 日 · 作业详情
+                                                                       2026 11 27
+
+
+                       本期课程         课程日历                                                    中文
+
+
+
+
+        返回月历
+
+
+
+
+               作业详情
+
+
+
+         2026年11月27日 · API系统联动 第2天
+         已有 10 位学员提交，其中 10 份获得 A / A-。
+
+
+
+
+                  提交作业
+
+             仅支持 DOCX，单个文件最大 20 MB。
+             请尽量压缩文档中的图片，减少文件大小，并确保截图文字清晰后再上传。
+
+
+
+                选择文件        尚未选择文件                                                       提交作业
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/27/                             1/9
+2026/12/15   晚上11:45                                                      年 月 日 · 作业详情
+                                                                       2026 11 27
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/27/                     2/9
+2026/12/15   晚上11:45                                                                     年 月 日 · 作业详情
+                                                                                 2026 11 27
+
+
+         API 开发与系统联动第2天作业
+
+
+              本次作业目标
+
+              在课堂 ASA 上用 REST API 配出一条“外部客户端访问内网 Web 主机”的放行规
+              则：规则的目的地址不写 IP，而是引用先创建的主机对象。分两个任务完成：
+              任务1在 ASA 上粘贴预配，准备 outside、inside 两个业务接口并启动 REST
+              API Agent；任务2用 Python 取得令牌、创建主机对象 H15_WEB、在 outside
+              入站方向创建引用该对象的规则，最后在 ASA 上查看实际配置。
+
+
+
+              管理请求与业务规则分别在哪个接口
+              Python 只经 Management0/0 调用 REST API；要创建的放行规则挂在 outside 的入站方向，描述外部客户端访问内网 Web 主机
+
+
+                                                          课程主机 · Python Requests
+
+                                                                    管理网 10.1.1.0/24
+                                                                    运⾏ day02_01_acl.py
+                                                                                       HTTPS https://10.1.1.10/api/…
+
+                                                              Management0/0 · management
+                                                              10.1.1.10/24 · sec 100
+
+
+
+                                                  QYTASA                                                 ASAv
+
+
+                                                   REST API     rest-api agent（软件包在 boot:    ）
+                         Gi0/0 · outside                                                                               Gi0/0.15 · inside
+                         172.16.1.10/24            HTTPS 管理     http server enable                                     VLAN 15 · 192.168.15.1/24
+                         security-level 0                                                                              security-level 100
+                                                   允许来源         http 10.1.1.0 255.255.255.0 management
+
+                                                   登录认证         aaa authentication http console LOCAL
+
+
+
+
+                                              本题用 API 在 outside 入站方向创建的规则（等价 CLI 写法）
+               外部客户端（规则的源）                    permit tcp host 172.16.1.1 object H15_WEB eq https                           内网 Web 主机（规则的目的）
+
+                                              动作 · 源地址 · 目的对象 · 服务，四项是读回时的核对点
+                    172.16.1.1                                                                                                     192.168.15.20
+                    访问 TCP/443                                                                                                     对象 H15_WEB
+
+
+                  管理请求（Python → REST API）    业务方向（outside → inside）                                                         Gi0/0 不打标签，Gi0/0.15 使用 VLAN 15
+
+
+
+
+                         图1 · 管理请求走 management，放行规则描述 outside 到 inside 的业务方向
+
+
+         文件命名说明 下文文件名仅供参考，可以自定；改名后，导入、路径及配置中的引用须保持一致。
+
+
+
+
+                  任务1 · 准备 ASA 的内外接口和 REST API
+
+
+                   主要任务
+
+                   SSH 登录课堂 ASA（QYTASA），在特权模式粘贴给定预配：Gi0/0 作为 outside，
+                   同一物理口的 VLAN 15 子接口作为 inside，并开启 HTTPS 管理与 REST API
+                   A      t      粘贴后单独执行两条 h
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/27/
+                                                                      命令核对                                                                                   3/9
+2026/12/15   晚上11:45                                                        年 月 日 · 作业详情
+                                                                       2026 11 27
+                   Agent；粘贴后单独执行两条 show 命令核对。
+
+
+
+                文件安排                     本题是设备配置操作，没有程序文件；操作对象是课堂 ASA 的命令行。
+
+
+                给定输入                     在课程主机执行 ssh admin@10.1.1.10 ，课堂 ASA 密码为
+                Cisc0Net.com! 。进入特权模式，看到                          QYTASA#    后，复制并粘贴下面整段预配。
+
+                                  QYTASA# 预配                                                                           text
+
+
+                  configure terminal
+                  interface GigabitEthernet0/0
+                   nameif outside
+                   security-level 0
+                   ip address 172.16.1.10 255.255.255.0
+                   no shutdown
+                  exit
+                  interface GigabitEthernet0/0.15
+                   vlan 15
+                   nameif inside
+                   security-level 100
+                   ip address 192.168.15.1 255.255.255.0
+                   no shutdown
+                  exit
+                  rest-api image boot:/asa-restapi-7161155-lfbff-k8.SPA
+                  http server enable
+                  http 10.1.1.0 255.255.255.0 management
+                  aaa authentication http console LOCAL
+                  rest-api agent
+                  end
+
+
+               先配置 outside 和 inside，再经 management 开启 HTTPS 管理与 REST API。到
+               任务2，才用 Python 创建 outside 入站业务规则。
+
+
+                  预配命令逐段作用
+                  在 QYTASA# 粘贴命令，配置两个业务接口并启用 HTTPS 管理与 REST API
+
+                          ASA 预配（给定输入，一次粘贴）
+                                                                        outside 业务口                                  第 2–7 行
+
+                   1   configure terminal                               Gi0/0 不打标签，命名 outside，
+                   2   interface GigabitEthernet0/0                     安全级别 0；本题规则挂在它的入站方向
+                   3    nameif outside
+                   4    security-level 0                                inside 子接口                                 第 8–14 行
+                   5    ip address 172.16.1.10 255.255.255.0            同一物理口上的 VLAN 15，安全级别 100；
+                   6    no shutdown                                     内网 Web 主机 192.168.15.20 在这一侧
+                   7   exit
+                   8   interface GigabitEthernet0/0.15                  指定 REST API 软件包                              第 15 行
+                   9    vlan 15
+                                                                        镜像已放在 boot:，这一行告诉 ASA 用哪个包
+                  10    nameif inside
+                  11    security-level 100
+                                                                        HTTPS 管理入口                                 第 16–18 行
+                  12    ip address 192.168.15.1 255.255.255.0
+                                                                        开启 HTTPS，允许 10.1.1.0/24 经 management 访问，
+                  13    no shutdown
+                                                                        使用 ASA 本地账号认证
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/27/                                                           4/9
+2026/12/15   晚上11:45                                                                     年 月 日 · 作业详情
+                                                                                     2026 11 27
+                                                                                      使用 ASA 本地账号认证。
+                  14   exit
+                  15   rest-api image boot:/asa-restapi-7161155-lfbff-k8.SPA
+                  16   http server enable                                             启动 REST API Agent                     第 19 行
+
+                  17   http 10.1.1.0 255.255.255.0 management                         Agent 启动需要一点时间，show 结果为 enabled 再编程
+                  18   aaa authentication http console LOCAL
+                  19   rest-api agent                                                 粘贴完成后单独核对                             单独执行
+                  20   end                                                            稍等 Agent 启动，再执行左下两条 show；
+                                                                                      看到三个接口和 enabled 即可开始任务2
+
+                             核对（Agent 启动后单独执行）
+
+                  show nameif
+                  show rest-api agent
+
+
+
+
+                                                                           图2 · 预配命令逐段作用
+
+
+                指定技术                    ASA CLI。实验镜像已在 boot: 放好预配第 15 行引用的 REST API 软件
+               包。
+
+
+                要求              REST API Agent 启动需要一段时间，粘贴完成后稍等，再执行下方两条核对命
+               令；show rest-api agent 显示 enabled 后再开始任务2。
+
+
+
+                   必交内容
+                   本题作业中必须附上以下代码和运行结果，逐项对应。
+
+                       代码               本题无新增代码。
+
+                       结果1 · 设备命令输出截图                                      在 QYTASA# 执行 show nameif ：outside、
+                   inside、management 三个接口及安全级别 0、100、100。
+
+                       结果2 · 设备命令输出截图                                      在 QYTASA# 执行 show rest-api agent ：显示
+                   REST API agent is currently enabled。
+
+
+
+                预期输出                    粘贴预配并等待 Agent 启动后，在 QYTASA# 执行下面第一条命令，对应结
+               果1，确认两个业务接口的名称和安全级别。
+
+                                QYTASA# 核对命令 1                                                                               text
+
+
+                  show nameif
+
+
+
+                                show nameif · 设备输出
+
+
+                  Interface                                             Name                              Security
+                  GigabitEthernet0/0                                    outside                             0
+                  GigabitEthernet0/0.15                                 inside                            100
+                  Management0/0                                         management                        100
+
+
+
+                预期输出                    在同一提示符执行第二条命令，对应结果2，确认 REST API Agent 已启
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/27/                                                                 5/9
+2026/12/15   晚上11:45                                                                                                 年 月 日 · 作业详情
+                                                                                                            2026 11 27
+
+               用。
+
+                                  QYTASA# 核对命令 2                                                                                                                               text
+
+
+                  show rest-api agent
+
+
+                                  show rest-api agent · 设备输出
+
+
+                  REST API agent is currently enabled.
+
+
+
+
+                  任务2 · 用令牌创建主机对象，并在 ACL 中引用
+
+
+                   主要任务
+
+                   编写 day02_01_acl.py ：在一个 Requests 会话里依次取得令牌、创建主机对象
+                   H15_WEB（192.168.15.20）、在 outside 入站方向创建放行 172.16.1.1 访问该
+                   对象 TCP/443 的规则。在 ASA 上确认对象和规则均已写入运行配置。
+
+
+
+                文件安排                     本题新写1个程序 day02_01_acl.py ，依赖任务1完成的 ASA 预配。
+
+
+                  令牌 → 对象 → 规则：后一步用到前一步的结果
+                  蓝色：令牌从第一步的响应头取出，放进后续每个请求头；琥珀色：第二步创建的对象名，填进第三步规则目的地址的 objectId
+                                                                                                    令牌放进后续请求头
+
+
+
+                   ① 取得令牌                                                       ② 创建主机对象                                              ③ 创建放行规则
+
+                    POST      /api/tokenservices                                 POST      /api/objects/networkobjects                  POST    /api/access/in/outside/rules
+
+                              请求头                                                          请求头 + JSON 请求体                                       请求头 + JSON 请求体
+
+                       Authorization: Basic YWRtaW46…                             X-Auth-Token: <   令牌>                                 X-Auth-Token: <   令牌>
+                       User-Agent: REST API Agent                                 {                                                     {"permit": true, "active": true,
+                                                                                      "kind": "object#NetworkObj",                       "sourceAddress": {
+                             ：
+                   Requests auth=(admin, Cisc0Net.com!)                               "name": "H15_WEB",                                   "kind": "IPv4Address",
+                                                                                      "host": {"kind": "IPv4Address",                      "value": "172.16.1.1"},
+                    204 No Content                                                            "value": "192.168.15.20"}                  "destinationAddress": {
+                                                                                  }                                                        "kind": "objectRef#NetworkObj",
+                              响应头（令牌值每次不同）                                                                                                 "objectId": "H15_WEB"},
+                                                                                                                                         "destinationService": {
+                       X-Auth-Token: 3F9A0C…                                     201 Created     Location: …/networkobjects/H15_WEB
+                                                                                                                                           "kind": "TcpUdpService",
+                                                                                                                                           "value": "tcp/443"}}
+
+                       响应体为空，令牌只在响应头里；
+                                                                                           规则通过对象名引用这台主机
+                       放进 Session 的请求头，之后每个                                                                                             201 Created
+                       请求都会自动带上。
+                                                                                  objectId = "H15_WEB"
+                                                                                                                                         in/outside = 挂在 outside 的入站方向；
+                                                                                                                                         目的地址不写 IP，而是引用对象。
+
+
+
+
+                   在 QYTASA# 查看运行配置
+
+                                 运行配置示例（ACL 名称以设备为准）
+                                                                                                                               主机对象   H15_WEB = 192.168.15.20
+                       object network H15_WEB
+                        host 192.168.15.20                                                                                     放行流量   172.16.1.1 → H15_WEB · TCP/443
+                       access-list outside_in_acl extended permit tcp host 172.16.1.1 object H15_WEB eq https
+                       access-group outside_in_acl in interface outside                                                        接口绑定   outside   ⼊站
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/27/                                                                                                                  6/9
+2026/12/15   晚上11:45                                                        年 月 日 · 作业详情
+                                                                         2026 11 27
+
+                   access-list 与 access-group 中的 ACL 名称应一致。
+
+
+
+
+                                          图3 · 用 REST API 创建对象和规则，在 ASA 上核对配置
+
+
+                指定技术                在课堂 Linux 创建一个 Requests Session ，目标为
+                https://10.1.1.10 。先设置会话请求头                            User-Agent: REST API Agent ，下面三次 POST
+
+               都使用这个会话。课堂 ASA 使用自签证书，可设 verify=False 。
+
+               1. 取得令牌。 用 Basic 认证向 /api/tokenservices 发起 POST，从响应头取出
+                   X-Auth-Token ，加入会话请求头。
+
+               2. 创建目的主机对象。 向 /api/objects/networkobjects 提交对象 H15_WEB ，
+                  地址为 192.168.15.20 。
+
+               3. 用这个对象写规则。 向 /api/access/in/outside/rules 提交一条启用的
+                  permit 规则，允许源 172.16.1.1 访问目标的 TCP/443。目的地址类型为
+                   objectRef#NetworkObj ，将上一步创建的对象名填入                                 objectId 。
+
+
+
+                   必交内容
+                   本题作业中必须附上以下代码和运行结果，逐项对应。
+
+                       代码            day02_01_acl.py 的完整内容。
+
+                       结果1 · ASA 配置截图                         截取 ASA 上的实际配置，能看到 H15_WEB 的地址
+                   是 192.168.15.20 ，放行条目引用这个对象，且该 ACL 已用于 outside
+                   入站方向。
+
+
+
+                预期输出                在课堂 Linux 运行 python day02_01_acl.py 后，在 QYTASA# 执行以下
+               命令。下方以 outside_in_acl 为例。核对结果1时，查看自己设备上 access-list 和
+                access-group           后面的名称，两处应相同。
+
+                             QYTASA# · 核对对象、规则和绑定                                                      text
+
+
+                  show running-config object id H15_WEB
+                  show running-config access-list
+                  show running-config access-group
+
+
+
+                             show running-config object id H15_WEB · 对象地址
+
+
+                  object network H15_WEB
+                   host 192.168.15.20
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/27/                                           7/9
+2026/12/15   晚上11:45                                                      年 月 日 · 作业详情
+                                                                       2026 11 27
+
+
+
+
+                           show running-config access-list · 引用该对象的规则（节选）
+
+
+                   access-list outside_in_acl extended permit tcp host 172.16.1.1 object H15_WE
+
+                                                                                               
+
+
+
+                           show running-config access-group · 同一张 ACL 的入站绑定（节选）
+
+
+                   access-group outside_in_acl in interface outside
+
+
+
+                提示        仅在重做任务2时执行。 先在 QYTASA# 查看上次的对象和规则。
+
+                           QYTASA# · 查找上次的测试配置                                           text
+
+
+                   show running-config object id H15_WEB
+                   show running-config access-list | include H15_WEB
+
+
+               若 H15_WEB 是上次创建的 192.168.15.20 ，先删除自己那条从 172.16.1.1 到
+               该对象的 TCP/443 放行规则，再删除对象。按设备显示的完整规则行，在行首加
+                no ，下方以             outside_in_acl         为例。
+
+                           QYTASA# · 删除本题规则和对象（示例）                                       text
+
+
+                   configure terminal
+                   no access-list outside_in_acl extended permit tcp host 172.16.1.1 object H15
+                   no object network H15_WEB
+                   end
+
+                                                                                               
+
+
+               如果上次只建好了对象，跳过 no access-list 那一行。两项都不存在时，直接运
+               行脚本。
+
+
+
+
+        作业标准
+        1. 提供完整的代码，文件名可自定，文件之间的导入和引用须保持一致。
+
+        2. 提供在课堂Linux环境中运行效果的截图，包含题目要求的输入与结果。
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/27/                                8/9
+2026/12/15   晚上11:45                                                      年 月 日 · 作业详情
+                                                                       2026 11 27
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/11/27/                     9/9
+
