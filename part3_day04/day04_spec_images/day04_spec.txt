@@ -1,0 +1,383 @@
+2026/12/17   晚上8:31                                                        年 月 日 · 作业详情
+                                                                        2026 12 1
+
+
+
+
+        返回月历
+
+
+
+
+               作业详情
+
+
+
+         2026年12月1日 · API系统联动 第4天
+         已有 9 位学员提交，其中 9 份获得 A / A-。
+
+
+
+
+                  提交作业
+
+             仅支持 DOCX，单个文件最大 20 MB。
+             请尽量压缩文档中的图片，减少文件大小，并确保截图文字清晰后再上传。
+
+
+
+                选择文件        尚未选择文件                                                        提交作业
+
+
+
+
+                                                                      查看当天上课
+
+
+
+
+                      本期课程          课程日历                                                     中文
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/1/                               1/7
+2026/12/17   晚上8:31                                                      年 月 日 · 作业详情
+                                                                      2026 12 1
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/1/                     2/7
+2026/12/17   晚上8:31                                                                               年 月 日 · 作业详情
+                                                                                            2026 12 1
+
+
+         API 开发与系统联动第4天作业
+
+
+              本次作业目标
+
+              第10课用 FastAPI 把 Netmiko 封装成设备 REST API：GET 读取接口配置，
+              PATCH 修改接口配置。服务从 NetBox 查设备管理地址，再用 Netmiko 经 SSH
+              操作设备。课堂 Webhook 已用这个 PATCH 同步接口启停。
+              本题扩展的是 Webhook 的同步功能。 改写 webhook.py ，让它也能把变化的接
+              口描述或 IPv4 地址交给同一个 PATCH 接口。在 NetBox 增加一条 IP 地址事
+              件规则，按图2的四种保存方式验证。
+
+
+
+              两个编辑页，各自触发一次同步
+              本题扩展 webhook.py，将 NetBox 中变化的字段交给第 10 课的设备 PATCH 接口。FastAPI 调用 Netmiko 下发配置。
+
+
+               NetBox · 接口编辑页                                    Operations › Event Rules                第 10 课 FastAPI 服务
+
+                DCIM › Interfaces › Loopback1090 › Edit            规则 A · 沿用课堂                            app.py（课堂已有）
+
+                                                                                                          POST /webhooks/netbox/interfaces
+               Device           C8Kv1                               Object    DCIM › Interface
+
+
+               Name             Loopback1090                        Event     Object updated
+                                                                                                          webhook.py · 本题扩展同步逻辑
+
+               Enabled           ✓   启用（勾选框）                        Action    Webhook                     on_event(payload, token)
+                                                                                                          ① 判断事件类型与目标接口
+               Description      H17-uplink
+                                                                                                          ② 只取本次变化的字段
+                                                                                                          ③ 有变化才调用一次设备 PATCH
+               蓝框两项，一次保存可改一项或两项                           Save
+                                                                             同一个课堂 Webhook
+                                                                                                          ⽆关事件返回 {"result": "ignored"}
+                                                                      URL、认证头、CA 信任沿用第 10 课
+
+
+
+               NetBox · IP 地址编辑页                                                                          沿用课堂 · FastAPI 封装的 Netmiko 设备 REST API
+                                                                   规则 B · 本题新增
+                                                                                                          PATCH /devices/C8Kv1/interfaces/Loopback1090
+                IPAM › IP Addresses › 192.0.2.21/32 › Edit
+                                                                    Object    IPAM › IP Address           device.py 从 NetBox 查管理地址，再调用 Netmiko
+
+               Address          192.0.2.22/32
+                                                                    Event     created、updated
+
+               Assignment       C8Kv1 / Loopback1090                                                                                    Netmiko 经 SSH 下发配置
+                                                                    Action    Webhook
+
+               接口归属保持不变                                                                                  C8Kv1 · 读回核对
+
+               只改地址或前缀                                    Save       netbox-worker 以 HTTPS POST 投递        C8Kv1# show running-config interface Loopback1090
+                                                                                                          interface Loopback1090
+                                                                                                           description H17-uplink
+                                                                                                           ip address 192.0.2.21 255.255.255.255
+                                                                                                           shutdown   ← 图2 步骤②之后；未启用时才有此行
+               每次保存只产生一个事件、最多一次 PATCH。
+               两页都要改时，分别保存两次；设备每次只改对应字段，其余字段保持原值。
+
+
+
+
+                   图1 · 两个 NetBox 编辑页共用课堂 Webhook，调用第10课封装的 Netmiko 设备 REST API
+
+
+         文件命名说明 下文文件名仅供参考，可以自定；改名后，导入、路径及配置中的引用须保持一致。
+
+
+
+
+                      任务1 · 从两个编辑页同步 Loopback1090 的配置
+
+
+                        主要任务
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/1/                                                                                           3/7
+2026/12/17   晚上8:31                                                      年 月 日 · 作业详情
+                                                                      2026 12 1
+
+
+                   编写 webhook.py ，让第10课的接收端同时处理接口事件和 IP 地址事件：接口页
+                   保存时只下发变化了的启停或描述，IP 地址页保存时只下发新的 IPv4；按图2的
+                   四种保存方式操作，每次保存后在 C8Kv1 读回三项，确认只有对应字段改变。
+
+
+
+                文件安排            本题改写课堂的 1 个模块，并在 NetBox 网页新增 1 条事件规则。
+
+
+                 文件或对象（参考名）                                            负责什么
+
+                  webhook.py                                           改写课堂模块：放进学员仓库
+                                                                        03_api_integration/lesson10_fastapi_w
+                                                                        ebhooks/lab/interface_api/ ，替换课
+                                                                       堂同名文件；保留 on_event(payload,
+                                                                        token) 入口，课堂 app.py 收到事件后
+                                                                       调用它。
+
+                 NetBox 事件规则 A                                         复用第10课：DCIM › Interface，
+                                                                       Object updated，动作为课堂的
+                                                                       fastapi webhook。
+
+                 NetBox 事件规则 B                                         新建：IPAM › IP Address，Object
+                                                                       created 与 Object updated，动作为同
+                                                                       一个 fastapi webhook。
+
+
+                实验准备            沿用第10课已启动的 NetBox、worker 和接收端。先把两侧的起点调成一
+               致：在 C8Kv1 粘贴下面的配置；在 NetBox 打开 C8Kv1 / Loopback1090，确认 Enabled
+               已勾选、Description 为空，再到 IPAM › IP Addresses 将 192.0.2.21/32 分配给
+               C8Kv1 的 Loopback1090。已有这条地址记录时直接编辑它。
+
+                           C8Kv1# 起点配置                                                                   text
+
+
+                 configure terminal
+                 interface Loopback1090
+                      no description
+                      ip address 192.0.2.21 255.255.255.255
+                      no shutdown
+                 end
+
+
+
+                实验准备            将写好的 webhook.py 放到上表的 interface_api/ ，在相邻的
+                simple_fastapi/       目录执行 docker compose up -d --build api 。启用规则 A、B，沿用
+               第10课的 Webhook URL、认证头和 CA。
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/1/                                             4/7
+2026/12/17   晚上8:31                                                                                                年 月 日 · 作业详情
+                                                                                                            2026 12 1
+
+               先在 C8Kv1 执行 show running-config interface Loopback1090 ，截取起点配置，
+               再按图2依次完成①到④。每一步只点一次 Save；着色格是这一步应改变的字段，
+               灰色格必须保持上一步的值。描述和地址可以换成自己的取值，描述使用 80 个字
+               符以内的可打印英文。
+
+
+                  四次单独保存：每次只改动对应字段
+                  按 ①→④ 顺序操作，每步只点一次 Save；每步后在 C8Kv1 读回三项。描述和地址可自定，下表为一组示例取值
+
+
+                      步骤       在哪页保存 · 改了什么                               Webhook 收到的事件                     PATCH 请求体            设备读回：启停 / 描述 / IPv4
+
+
+
+                      起点
+                               设备与 NetBox 三项一致                            —                                 —                         启⽤            （空）             .21/32
+                                                                                                                                      保留               保留            保留
+
+
+
+                               接口页 · 只取消 Enabled                          dcim.interface · updated          {"enabled": false}
+                       ①                                                  enabled: true → false
+                                                                                                                                    shutdown        （空）             .21/32
+                                                                                                                                     本次改动              保留            保留
+
+
+
+
+                               接口页 · 只填 Description                       dcim.interface · updated          {"description":
+                                                                                                             "H17-uplink"}          shutdown      H17-uplink        .21/32
+                       ②                                                  description: "" → H17-uplink
+                                                                                                                                      保留            本次改动             保留
+
+
+
+
+                               接口页 · 勾选 Enabled，                          dcim.interface · updated          {"enabled": true,
+                       ③       同时改 Description                            两项快照都不同
+                                                                                                             "description":           启⽤          H17-core          .21/32
+                                                                                                             "H17-core"}             本次改动           本次改动             保留
+
+
+
+
+                               IP 地址页 · 192.0.2.21/32                     ipam.ipaddress · updated          {"ip":
+                       ④       改为 192.0.2.22/32                           地址仍分配给 Loopback1090
+                                                                                                             "192.0.2.22/32"}         启⽤          H17-core          .22/32
+                                                                                                                                      保留               保留           本次改动
+
+
+
+                                                                                                                                      启停               描述      IPv4（192.0.2. 省略）
+
+
+
+                             ④ 之后的读回（启用时没有 shutdown 行）
+                                                                                                         判断依据：设备上有变化的只有本行着色格；灰色格必须与上一行相同。
+                      C8Kv1# show running-config interface Loopback1090                                  结果4按这五行填写。每行记录自己在设备上读回的值。
+                      interface Loopback1090
+                       description H17-core
+                       ip address 192.0.2.22 255.255.255.255
+
+
+
+
+                                                    图2 · 四次单独保存：事件、PATCH 请求体与设备读回
+
+
+                指定技术                     NetBox Event Rules 与 Webhook；接口事件用请求体中的
+                snapshots.prechange 和 snapshots.postchange 比较变化；IP 地址事件用
+
+                data.assigned_object_type 与 data.assigned_object_id ，再以 Requests 调用 NetBox
+
+               REST API GET /api/dcim/interfaces/<id>/ 查出接口所属设备和名称；设备侧调用课堂的
+                PATCH /devices/C8Kv1/interfaces/Loopback1090 ，请求体字段为 enabled 、
+                description 、 ip 。
+
+
+                要求              只处理 C8Kv1 的 Loopback1090；其他接口、IPv6 地址、未分配给接口的地
+               址，以及接口上与这三项无关的改动，都返回 {"result": "ignored"} 且不访问设备。只
+               改 IP 地址记录的备注也应忽略。一个事件最多调用一次设备 PATCH，请求体只放本次变
+               化的字段。
+
+
+
+                   必交内容
+                   本题作业中必须附上以下代码和运行结果，逐项对应。
+
+                         代码               webhook.py 的完整内容。
+
+                                                          的
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/1/                                                                            列表              规则                  5/7
+2026/12/17   晚上8:31                                                      年 月 日 · 作业详情
+                                                                      2026 12 1
+                       结果1 · 网页截图             NetBox 的 Operations › Event Rules 列表：规则 A
+                      与规则 B 都已启用，能看到各自的对象类型和事件类型，动作都指向同一个
+                      Webhook。
+
+                       结果2 · 网页截图             完成步骤④后，NetBox 的 Admin › Background Tasks
+                      中可看到这次 IP 地址事件的投递任务，状态为成功完成。
+
+                       结果3 · 设备命令输出截图                    起点和步骤①—④之后各执行一次 show running-
+                       config interface Loopback1090 ，共五张，与图2每一行对应。
+
+                       结果4 · 四种操作对照表                  按图2的五行填写：在哪个页面保存、改了哪些字
+                      段，以及设备读回的启停、描述、IPv4 三个值，标出每行改变的字段。
+
+
+
+                预期输出             每次保存后等待 worker 投递完成，在 C8Kv1 终端执行下面的命令，对应
+               结果3；用于确认本步只改变了图2中着色的字段。
+
+                           C8Kv1# 读回命令                                                    text
+
+
+                 show running-config interface Loopback1090
+
+
+
+                预期输出             开始时，Loopback1090 已启用，尚未配置描述，IPv4 地址为
+                192.0.2.21/32 。以下仅展示接口配置。
+
+
+                           起点 · show running-config interface Loopback1090
+
+
+                 interface Loopback1090
+                      ip address 192.0.2.21 255.255.255.255
+
+
+
+                预期输出             ① 取消勾选 Enabled 后，接口已禁用。设备配置中可以看到
+                shutdown 。
+
+
+                           步骤①后 · show running-config interface Loopback1090
+
+
+                 interface Loopback1090
+                      ip address 192.0.2.21 255.255.255.255
+                      shutdown
+
+
+
+                预期输出             ② 接口描述已设为 H17-uplink ，接口仍处于禁用状态。
+
+                           步骤②后 · show running-config interface Loopback1090
+
+
+                 interface Loopback1090
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/1/                              6/7
+2026/12/17   晚上8:31                                                      年 月 日 · 作业详情
+                                                                      2026 12 1
+
+                      description H17-uplink
+                      ip address 192.0.2.21 255.255.255.255
+                      shutdown
+
+
+
+                预期输出             ③ 接口已重新启用，描述已改为 H17-core 。
+
+                           步骤③后 · show running-config interface Loopback1090
+
+
+                 interface Loopback1090
+                      description H17-core
+                      ip address 192.0.2.21 255.255.255.255
+
+
+
+                预期输出             ④ IPv4 地址已从 192.0.2.21/32 改为 192.0.2.22/32 。接口仍启用，
+               描述仍为 H17-core 。
+
+                           步骤④后 · show running-config interface Loopback1090
+
+
+                 interface Loopback1090
+                      description H17-core
+                      ip address 192.0.2.22 255.255.255.255
+
+
+
+
+        作业标准
+        1. 提供完整的代码，文件名可自定，文件之间的导入和引用须保持一致。
+
+        2. 提供在课堂Linux环境中运行效果的截图，包含题目要求的输入与结果。
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/1/                     7/7
+
