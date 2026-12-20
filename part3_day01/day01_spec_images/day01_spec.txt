@@ -65,7 +65,7 @@ https://newqytsystem.qytang.com/python/calendar/homework/2026/11/26/            
                 数据来源 · 公开网页                                                                    数据来源 · C8Kv1 命令页
 
                 URL                 https://vip.qytang.com/evolution/                          URL         https://10.1.1.1/level/15/exec/-/show/inventory/CR
-                访问方式                Requests GET，无需登录                                          认证方式        HTTPS Basic · admin / Cisc0123
+                访问方式                Requests GET，无需登录                                          认证方式        HTTPS Basic · admin / ********
 
 
 
@@ -314,7 +314,7 @@ https://newqytsystem.qytang.com/python/calendar/homework/2026/11/26/            
 
 
                 实验准备                   课堂基线的 C8Kv1 关闭了 HTTP 服务。先 SSH 登录 C8Kv1（10.1.1.1，
-               admin / Cisc0123），在特权模式粘贴下面四行，开启 HTTPS 服务并使用本地账号认
+               admin / ********），在特权模式粘贴下面四行，开启 HTTPS 服务并使用本地账号认
                证。
 
                                 C8Kv1# 实验准备                                                                                                                text
@@ -344,7 +344,7 @@ https://newqytsystem.qytang.com/python/calendar/homework/2026/11/26/            
 
 
 
-                    请求头 Authorization: Basic YWRtaW46Q2lzYzAxMjM= ← Requests 的 auth=(用户名, 密码) 自动生成：Base64(admin:Cisc0123)；设备用 ip http authentication local 核对本地账号
+                    请求头 Authorization: Basic ******** ← Requests 的 auth=(用户名, 密码) 自动生成：Base64(admin:********)；设备用 ip http authentication local 核对本地账号
 
 
 

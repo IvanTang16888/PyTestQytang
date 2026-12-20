@@ -134,7 +134,7 @@ https://newqytsystem.qytang.com/python/calendar/homework/2026/12/2/             
 
 
                 实验准备            课堂基线的 C8Kv1 没有开启 NETCONF、RESTCONF 和 HTTPS 服务。SSH
-               登录 C8Kv1（10.1.1.1，admin / Cisc0123），在特权模式粘贴下面的配置；任务2的
+               登录 C8Kv1（10.1.1.1，admin / ********），在特权模式粘贴下面的配置；任务2的
                RESTCONF 也依赖这里开启的 HTTPS。
 
                            C8Kv1# 实验准备                                                  text

@@ -129,7 +129,7 @@ https://newqytsystem.qytang.com/python/calendar/homework/2026/11/27/
 
 
                 给定输入                     在课程主机执行 ssh admin@10.1.1.10 ，课堂 ASA 密码为
-                Cisc0Net.com! 。进入特权模式，看到                          QYTASA#    后，复制并粘贴下面整段预配。
+                ******** 。进入特权模式，看到                          QYTASA#    后，复制并粘贴下面整段预配。
 
                                   QYTASA# 预配                                                                           text
 
@@ -302,7 +302,7 @@ https://newqytsystem.qytang.com/python/calendar/homework/2026/11/27/            
                        User-Agent: REST API Agent                                 {                                                     {"permit": true, "active": true,
                                                                                       "kind": "object#NetworkObj",                       "sourceAddress": {
                              ：
-                   Requests auth=(admin, Cisc0Net.com!)                               "name": "H15_WEB",                                   "kind": "IPv4Address",
+                   Requests auth=(admin, ********)                               "name": "H15_WEB",                                   "kind": "IPv4Address",
                                                                                       "host": {"kind": "IPv4Address",                      "value": "172.16.1.1"},
                     204 No Content                                                            "value": "192.168.15.20"}                  "destinationAddress": {
                                                                                   }                                                        "kind": "objectRef#NetworkObj",
