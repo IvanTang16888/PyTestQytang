@@ -1,0 +1,425 @@
+2026/12/17   晚上8:34                                                        年 月 日 · 作业详情
+                                                                        2026 12 2
+
+
+                      本期课程          课程日历                                                     中文
+
+
+
+
+        返回月历
+
+
+
+
+               作业详情
+
+
+
+         2026年12月2日 · API系统联动 第5天
+         已有 9 位学员提交，其中 9 份获得 A / A-。
+
+
+
+
+                  提交作业
+
+             仅支持 DOCX，单个文件最大 20 MB。
+             请尽量压缩文档中的图片，减少文件大小，并确保截图文字清晰后再上传。
+
+
+
+                选择文件        尚未选择文件                                                        提交作业
+
+
+
+
+                                                                      查看当天上课
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/2/                               1/8
+2026/12/17   晚上8:34                                                      年 月 日 · 作业详情
+                                                                      2026 12 2
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/2/                     2/8
+2026/12/17   晚上8:34                                                                                 年 月 日 · 作业详情
+                                                                                             2026 12 2
+                                                                                                                                                             
+
+         API 开发与系统联动第5天作业
+
+
+              本次作业目标
+
+              用两种协议修改同一台 C8Kv1 的远程日志配置，并证明 RESTCONF 的 PUT 只
+              改了目标叶子。分三个任务完成：任务1用 NETCONF 写入日志服务器
+              192.0.2.50 和级别 warnings 并读回；任务2用 RESTCONF 先 GET 整个
+              logging，再只 PUT trap 级别为 notifications；任务3回到 NETCONF 读
+              回，确认服务器仍在、级别已改。验收看 C8Kv1 的实际配置。用设备命令或
+              协议读回的截图说明变化，脚本的输出格式自定。
+
+
+
+              两种协议改同一份 running 配置
+              任务1 用 NETCONF 写入服务器与 warnings，任务2 用 RESTCONF 只把级别改为 notifications，任务3 再用 NETCONF 读回
+
+
+              任务1 · NETCONF 写入并读回                               任务2 · RESTCONF 先读后改一片叶子                                 任务3 · NETCONF 只读核对
+
+                NETCONF · SSH 830 · ncclient                     RESTCONF · HTTPS 443 · requests                         NETCONF · SSH 830 · ncclient
+
+               day05_01_syslog.py                               day05_02_severity.py                                    day05_03_readback.py
+
+                edit-config target=running                       GET …/native/logging                                     get-config source=running
+                <logging>                                        PUT …/native/logging/trap/severity                       复⽤ day05_01 的 connect()
+                   <host>…<ipv4-host>192.0.2.50</ipv4-host>…     Content-Type: application/yang-data+json                 和 read_logging()
+                   <trap><severity>warnings</severity></trap>    {"Cisco-IOS-XE-native:severity":                         不再执⾏ edit-config
+                get-config source=running · logging   ⼦树            "notifications"}                                      服务器仍在，且级别为 5
+
+
+
+
+              C8Kv1（10.1.1.1）running 配置 · 等效 CLI
+
+               任务1 之后                                 写入        任务2 之后                                只改级别              任务3 读到                          只读
+
+
+                logging host 192.0.2.50                          logging host 192.0.2.50                                  logging host 192.0.2.50
+                logging trap warnings                            logging trap notifications                               logging trap notifications
+
+
+
+               logging 下的其他配置                                         192.0.2.50 三步都在：PUT 的范围不含 host
+               三步都不改动
+                                                                      trap 级别：      warnings (4)             notifications (5)
+
+
+
+             在 C8Kv1 核对配置 · 写入后和 PUT 后各查看一次
+
+              C8Kv1# show running-config | include ^logging
+
+
+
+
+                                               图1 · 两种协议、三个脚本，改的是同一份 running 配置
+
+
+         文件命名说明 下文文件名仅供参考，可以自定；改名后，导入、路径及配置中的引用须保持一
+         致。
+
+
+
+
+                    任务1 · 用 NETCONF 写入 Syslog 初始配置
+
+
+                      主要任务
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/2/                                                                                              3/8
+2026/12/17   晚上8:34                                                      年 月 日 · 作业详情
+                                                                      2026 12 2
+
+                   编写 day05_01_syslog.py ：用 NETCONF 的 edit-config 在 C8Kv1 的 running
+                   中加入日志服务器 192.0.2.50、把 trap 级别设为 warnings，再用 get-
+                   config 读回 logging 子树，核对服务器和级别。
+
+
+
+                文件安排            本题新写1个程序 day05_01_syslog.py 。
+
+
+                实验准备            课堂基线的 C8Kv1 没有开启 NETCONF、RESTCONF 和 HTTPS 服务。SSH
+               登录 C8Kv1（10.1.1.1，admin / Cisc0123），在特权模式粘贴下面的配置；任务2的
+               RESTCONF 也依赖这里开启的 HTTPS。
+
+                           C8Kv1# 实验准备                                                  text
+
+
+                 configure terminal
+                 ip http secure-server
+                 ip http authentication local
+                 restconf
+                 netconf-yang
+                 end
+
+
+
+                实验准备            netconf-yang 的进程需要一段时间才能就绪。稍等后执行下面两条命
+               令，看到 enabled 且 ncsshd 为 Running 再运行脚本。
+
+                           C8Kv1# 就绪核对                                                  text
+
+
+                 show netconf-yang status
+                 show platform software yang-management process | include ncsshd
+
+
+
+                指定技术            ncclient 连接 NETCONF over SSH（端口 830）；
+                edit_config(target="running", config=…) 写入， get_config(source="running",
+
+                filter=("subtree", …)) 读回；IOS XE 17.15 的 Cisco-IOS-XE-native 模型。
+
+
+                要求        服务器写在 native/logging/host/ipv4-host-list 的键 ipv4-host ，级别写在
+                native/logging/trap/severity 。从设备读回 logging 子树，检查服务器列表和
+               severity 的值。设备上原有的其他日志服务器可以同时存在，只要列表中包含
+               192.0.2.50。
+
+
+
+                   必交内容
+                   本题作业中必须附上以下代码和运行结果，逐项对应。
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/2/                            4/8
+2026/12/17   晚上8:34                                                                                     年 月 日 · 作业详情
+                                                                                                2026 12 2
+
+                        代码           day05_01_syslog.py 的完整内容。
+
+                        结果1 · 设备配置截图                            运行任务1脚本后，先截取 C8Kv1 的 NETCONF 读
+                      回或设备命令输出，再开始任务2。截图应能看出日志服务器列表中有
+                       192.0.2.50 ，trap 级别为                                 warnings （4）。
+
+
+
+                预期输出                 运行 day05_01_syslog.py 后，可截取 NETCONF 读回，或在 C8Kv1 执行
+               以下命令。结果1只需看这两项配置。
+
+                               C8Kv1# · 查看日志配置                                                                                   text
+
+
+                 show running-config | include ^logging
+
+
+
+                               C8Kv1 · show running-config · 预期配置节选
+
+
+                 logging trap warnings
+                 logging host 192.0.2.50
+
+
+
+
+                 任务2 · 用 RESTCONF 精确 PUT 日志级别
+
+
+                   主要任务
+
+                   编写 day05_02_severity.py ：先 GET 整个 logging 容器，确认任务1写入的服
+                   务器和级别。再 PUT trap/severity ，只把级别改为 notifications。
+
+
+
+                文件安排                 本题新写1个程序 day05_02_severity.py ，依赖任务1写入的配置。
+
+               图2把 URI 的每一段对到配置树上：GET 指到 /logging ，读回整个容器；PUT 指
+               到 /logging/trap/severity ，请求体只替换这片叶子，同在 logging 下的 host
+               不受影响。若要 PUT 整个 /logging ，请求体的顶层也要改为 logging，并包含
+               需要保留的服务器。
+
+
+                  PUT 只替换 severity 这片叶子
+                  RESTCONF 的 PUT 用请求体替换 URI 指向的目标资源；URI 指到哪一层，被替换的就是哪一层
+
+
+                  https://10.1.1.1   /restconf/data   /Cisco-IOS-XE-native:native    /logging   /trap   /severity
+
+                          设备           数据资源入口                 模块:顶层容器                GET 到这里     容器      PUT 到这里
+
+
+
+                  native/logging 配置树（节选）                                                        本题：PUT …/logging/trap/severity
+
+                      native                                                   container
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/2/                                                                     5/8
+2026/12/17   晚上8:34                                                                                      年 月 日 · 作业详情
+                                                                                                  2026 12 2
+                                                                                                   PUT /restconf/data/Cisco-IOS-XE-native:native
+
+                         logging                                                    container
+                                                                                                         /logging/trap/severity
+                                                                                                   Content-Type: application/yang-data+json
+                                                                                                   {"Cisco-IOS-XE-native:severity": "notifications"}
+                              host                                                  container
+                                                                                                   ← 204 No Content
+
+                                    ipv4-host-list                           list · 键 ipv4-host
+
+
+                                       ipv4-host = 192.0.2.50                       任务1 写入        请求体只有目标叶这一项，键带模块名前缀；host 不在范围内
+
+
+                              trap                                                  container
+
+                                                                                                  对比：若 PUT 到 …/logging
+                                    severity                                  leaf · 任务2 PUT
+                                                                                                      请求体会成为 logging 的全部新内容；
+                              buffered · console · …                                  其他配置            没写进请求体的 host 等配置会被替换掉。
+
+                                                                                                      所以先 GET 看清现状，再把 URI 指到要改的那片叶子。
+
+                                                                 虚线框：GET …/logging 读回的范围
+
+
+
+                 Syslog 级别：数字越大，发往服务器的消息越多（包含更低数字的所有级别）
+
+                          0                      1                 2                  3              4                       5                     6         7
+                      emergencies              alerts           critical           errors         warnings            notifications       informational   debugging
+
+                                                                                                    任务1                    任务2
+
+
+                   RESTCONF JSON 写的是名字 notifications；读回时设备给出名字，答案的核对同时接受 notifications 与 5。
+
+
+
+
+                                                        图2 · URI 指到哪一层，PUT 就替换哪一层
+
+
+                指定技术                     Requests 的 HTTPS Basic 认证（课堂设备自签证书，可用
+                verify=False ）；RESTCONF GET 与 PUT ；请求头 Accept 与 Content-Type 均为
+
+                application/yang-data+json 。
+
+
+                要求             GET 地址为 https://10.1.1.1/restconf/data/Cisco-IOS-XE-
+                native:native/logging ，从回包核对服务器和当前级别。PUT 地址在其后追
+
+               加 /trap/severity ，请求体只有一项 {"Cisco-IOS-XE-native:severity":
+                "notifications"} ，键名带模块前缀。
+
+
+
+                   必交内容
+                   本题作业中必须附上以下代码和运行结果，逐项对应。
+
+                        代码                day05_02_severity.py 的完整内容。
+
+                        结果1 · 设备配置截图                                   说明 PUT 后级别变为 notifications （5），服
+                      务器 192.0.2.50 仍在。可与任务3共用一张最终读回截图。
+
+
+
+                预期输出                     在课堂 Linux 运行 day05_02_severity.py 后，C8Kv1 的日志配置应包含
+               下面两项。任务3将通过 NETCONF 读回核对。
+
+                                C8Kv1 · PUT 后的预期配置节选
+
+
+                 logging trap notifications
+                 logging host 192.0.2.50
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/2/                                                                                                   6/8
+2026/12/17   晚上8:34                                                      年 月 日 · 作业详情
+                                                                      2026 12 2
+
+
+
+
+                    任务3 · 回到 NETCONF 读回最终状态
+
+
+                     主要任务
+
+                     编写 day05_03_readback.py ：不再下发任何配置，只用 NETCONF get-config 读
+                     回 logging，确认服务器 192.0.2.50 仍在、级别已是 notifications；任一项
+                     不符就报错退出。
+
+
+
+                   文件安排         本题新写1个程序 day05_03_readback.py ；连接和读取 logging 的写法
+               与任务1相同，可以导入任务1的函数，也可以在本文件重写。
+
+
+                   要求     紧接任务2读取 C8Kv1 的 running 。再次运行任务1的写入会把级别改回
+                   warnings 。本题只验收设备配置，无需启动 Syslog 接收器。
+
+
+                   指定技术         用 get_config() 按子树过滤 native/logging 。设备回复的外层是
+                   <rpc-reply> ，其中的           <data>     包含配置。在 Python 中可用 reply.data_xml 查看
+               这段 XML。
+
+                           C8Kv1 · get-config 回复中的 data（结构示例）                           xml
+
+
+                    <data xmlns="urn:ietf:params:xml:ns:netconf:base:1.0">
+                      <native xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-native">
+                        <logging>
+                          <host>
+                              <ipv4-host-list>
+                                <ipv4-host>192.0.2.50</ipv4-host>
+                              </ipv4-host-list>
+                          </host>
+                          <trap>
+                              <severity>notifications</severity>
+                          </trap>
+                        </logging>
+                      </native>
+                    </data>
+
+
+               1. 取服务器列表。 从 logging 沿 host/ipv4-host-list/ipv4-host 取出每个
+                    地址。设备可以有多台日志服务器，检查列表中是否包含 192.0.2.50 。
+
+               2    取 trap 级别             从同一个 logging 沿 trap/severity 读取文本
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/2/                            7/8
+2026/12/17   晚上2.8:34取   trap 级别。 从同
+                                                                         年 月 日 · 作业详情
+                                                                      2026 12 2
+                                                   个 logging 沿 trap/severity 读取文本。
+                     notifications       和 5 都表示 5 级。
+
+               3. 组织输出。 显示实际读到的地址列表和级别，再与任务1对照。地址缺失或级
+                    别不符时，脚本应报错退出。
+
+
+
+                    必交内容
+                    本题作业中必须附上以下代码和运行结果，逐项对应。
+
+                         代码      day05_03_readback.py 的完整内容；导入任务1函数时，
+
+                     day05_01_syslog.py 沿用任务1，不重复附上。
+
+                         结果1 · 设备配置截图              附上最终读回结果，与任务1对照，用一句话说明
+                     哪一项变了、哪一项保留。可用 NETCONF 读回截图，也可用 C8Kv1 的设
+                     备命令截图。
+
+
+
+                 预期输出           紧接任务2，在课堂 Linux 运行 day05_03_readback.py 。以下用一句话
+               呈现核对结果，输出格式自定。
+
+                              day05_03_readback.py · 预期读回内容示例
+
+
+                    日志服务器仍包含 192.0.2.50，trap 级别已从 warnings（4）改为 notifications
+
+                                                                                       
+
+
+
+
+        作业标准
+        1. 提供完整的代码，文件名可自定，文件之间的导入和引用须保持一致。
+
+        2. 提供在课堂Linux环境中运行效果的截图，包含题目要求的输入与结果。                                               
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/2/                             8/8
+
