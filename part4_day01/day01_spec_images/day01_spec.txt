@@ -1,0 +1,439 @@
+2026/12/20   晚上9:17                                                      年 月 日 · 作业详情
+                                                                      2026 12 3
+
+
+                      本期课程          课程日历                                                   中文
+
+
+
+
+        返回月历
+
+
+
+
+               作业详情
+
+
+
+         2026年12月3日 · 网络观测排障 第1天
+         已有 9 位学员提交，其中 9 份获得 A / A-。
+
+
+
+
+                  提交作业
+
+             仅支持 DOCX，单个文件最大 20 MB。
+             请尽量压缩文档中的图片，减少文件大小，并确保截图文字清晰后再上传。
+
+
+
+                选择文件        尚未选择文件                                                      提交作业
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/3/                             1/10
+2026/12/20   晚上9:17                                                      年 月 日 · 作业详情
+                                                                      2026 12 3
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/3/                     2/10
+2026/12/20   晚上9:17                                                                                年 月 日 · 作业详情
+                                                                                            2026 12 3
+
+
+         网络观测、测试与故障分析第1天作业
+
+
+              本次作业目标
+
+              用 SNMPv3 从 C8Kv1 采集进程 CPU 和内存，通过 Airflow 定时写入
+              PostgreSQL；再从数据库取最新同一批次数据，输出 CPU 和内存两份前五名排
+              行以及 4 张可视化图表。
+
+
+
+              H19 · 实验拓扑：SNMPv3 进程采集、Airflow 调度与 PostgreSQL 入库链路
+              管理网桥 10.1.1.0/24 互联；Airflow 须采用 host 网络模式以 10.1.1.254 源地址通过设备 SNMP-ACL
+
+
+
+               被采设备 · C8Kv1                     IOS XE 17.15                     课程 Linux 宿主机（管理网桥 10.1.1.254）
+
+
+                                                                                   Airflow 3.4.0（host 网络）          :18082    PostgreSQL 业务库                   :15413
+
+
+                                                                SNMPv3 UDP/161     · 镜像：lesson13-airflow:3.4.0               • 127.0.0.1:15413 / qytdb
+                                                                                        ：
+                                                                                   • DAG hw04_day01_process_snmp             •   主表：aiops_process_batch
+                  管理口 GigabitEthernet1
+                                                                 Gi1 .1            • 周期：每 60 秒触发 SNMPv3 采集                   •   明细：aiops_process_metric
+                  10.1.1.1/24 (vrf clab-mgmt)                                      • 网页登录：admin / ********                   • 同一轮采集共用一个 batch_id
+
+
+
+                 SNMPv3 服务（UDP 161）
+                                                                                   任务2 查询与绘图 · day01_02_plot_top5.py                                       matplotlib
+                  · 账号：qytanguser（SHA + AES-128）
+
+                  · ACL：SNMP-ACL 放行 10.1.1.254                                     · 从数据库读取最新同一 batch_id，分别计算 CPU 与内存前五名
+                  • 采集对象：CISCO-PROCESS-MIB                                         · 终端打印两张左对齐榜单，并在 output/ 生成 4 张 PNG（柱状图 + 饼图）
+                   （进程名 / 5秒 CPU / 平台内存）                                           • 饼图以本组前五合计为分母；若 CPU 前五合计为 0 则保留图位并文字说明
+
+
+
+
+                  SNMPv3 采集流          写入 PostgreSQL            同批次查询绘图                                                               H19 · 直接复用第13课 lab/snmp_airflow 环境
+
+
+
+
+                                                                   图1 · 实验拓扑与服务连接结构
+
+
+         文件命名说明 下文文件名仅供参考，可以自定；改名后，导入、路径及配置中的引用须保持一致。
+         本次作业的脚本数量、模块拆分、Airflow DAG ID 与输出图片文件名均由你自定。
+
+
+
+
+                   任务1 · 用 Airflow 定时采集 C8Kv1 进程表并写入
+                   PostgreSQL
+
+
+                     主要任务
+                     通过 SNMPv3 Walk 抓取 C8Kv1 的进程名、5 秒 CPU 利用率和平台进程内存，按
+                     OID 复合索引准确关联后，把同一轮采集结果作为一个批次写入 PostgreSQL，并
+                     接入 Airflow 每 60 秒自动调度一次。
+
+
+
+                  文件安排                 代码组织方式和文件名完全自定（写成一个文件或拆成模型/采集/DAG 均
+                  ）                与                   直接按第
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/3/                         课的方法拉起                          需重头自 编排文件                                     3/10
+2026/12/20   晚上9:17                                                      年 月 日 · 作业详情
+                                                                      2026 12 3
+               可）；Airflow 与 PostgreSQL 直接按第 13 课的方法拉起，无需重头自写编排文件。
+
+
+                实验准备            按两步把环境拉起来（不作考点）：① 在学员代码仓库根目录拉起
+               C8Kv1，并参考第四部分第 13 课（Airflow 与 PostgreSQL）在
+               04_network_observability/lesson13_snmp_airflow/lab/snmp_airflow 目录拉起课堂现
+               成的 PostgreSQL（127.0.0.1:15413，库名 qytdb，账号 qytdbuser / ********）与
+               Airflow 3.4.0（Web 端口 18082，账号 admin / ********）；把你的模型与采集脚本放
+               到该目录（容器内挂载为 /opt/course 且已加入 PYTHONPATH），把 DAG 文件放进该目
+               录的 dags/ 下即可直接导入运行；② SSH 登录 C8Kv1（10.1.1.1，admin / ********）
+               刷入下方 SNMPv3 配置。
+
+                           课程 Linux（学员代码仓库根目录） · 拉起 C8Kv1 拓扑                                       Shell
+
+
+                   (cd 01_python_basics/lesson02_containerlab/two-c8kv && TWO_C8KV_ASA_BRIDGE_C
+
+                                                                                                          
+
+
+
+                           C8Kv1# · 刷入 SNMPv3 配置（进入 configure terminal 后直接粘贴）                       text
+
+
+                   ip access-list standard SNMP-ACL
+                      permit 10.1.1.254
+                   exit
+                   snmp-server view qytview internet included
+                   snmp-server group qytanggroup v3 priv read qytview access SNMP-ACL
+                   snmp-server user qytanguser qytanggroup v3 auth sha ******** priv aes 128 Ci
+                   end
+
+                                                                                                          
+
+
+               采集什么 · 四组实测有效的 SNMP OID（1 项设备名 GET + 3 组进程表 Walk）：
+
+
+                   采集指标                                OID                        MIB 名称与入库说明
+
+                   设备名（sysName）                        1.3.6.1.2.1.1.5.0          SNMPv2-
+                                                                                  MIB::sysName.0，单值
+                                                                                  GET 读取，用于记录批次
+                                                                                  设备名并显示在 4 张图
+                                                                                  表标题中
+
+                   进程名                                 1.3.6.1.4.1.9.9.109.1.     cpmProcessName，记录每
+                                                       2.1.1.2                    个 IOS XE 平台进程的名
+                                                                                  称
+
+                   5 秒 CPU 利用率                         1.3.6.1.4.1.9.9.109.1.     cpmProcExtUtil5SecRev
+                                                       2 3 1 5                      单位 %
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/3/                                            4/10
+2026/12/20   晚上9:17                                                           2.3.1.5
+                                                                                                       2026 12 3 年 月 日 · 作业详，单位
+                                                                                                                             情              %
+
+                 进程内存                                                         1.3.6.1.4.1.9.9.109.1.                           cpmProcExtMemAllocated
+                                                                              2.3.1.1                                          Rev（Cisco 官方定义为
+                                                                                                                               进程累计获分配内存，可
+                                                                                                                               含已归还内存；在本课程
+                                                                                                                               C8Kv 17.15 机型上实测
+                                                                                                                               与 CLI 进程 RSS 对
+                                                                                                                               应），原值为字节，入库
+                                                                                                                               时换算为 MiB（除以
+                                                                                                                               1024×1024，保留 2 位小
+                                                                                                                               数）
+
+
+               图2 梳理了三组 OID 按后缀复合索引对齐、两张业务表（批次主表 + 进程明细
+               表）一对多建模以及任务2同批次画图的完整思路，写代码前先对照理清数据流。
+
+
+                  H19 · 解题思路：按复合索引对齐三组进程 OID，同一批次入库并出图
+                  核心坑点：三组 Walk 必须按 <cpuIndex>.<pid> 索引键关联；内存取 .1 字节数而非 .18；每 60 秒调度一次
+
+
+                   ① 三组 CISCO-PROCESS-MIB OID                          Walk     ② 两张表 1:N 同批次入库                          ORM   ③ 定时调度 + 同批次出 4 图                   Top 5
+
+
+
+                                   取公共前缀后的 <cpu>.<pid> 作键
+                                                                                   主表 · aiops_process_batch                     Airflow 3.4 调度要点
+                          # 1. 进程名 (cpmProcessName)                                     主
+                                                                                   • id ( 键 batch_id) / device_name             定时 DAG（ID 自定，每 60 秒）
+                          ...109.1.2.1.1.2.<cpu>.<pid>                             • device_ip / collected_at (  采样时间)          周期：timedelta(seconds=60)（每 60 秒）
+
+                          # 2. 5   秒 CPU% (Util5SecRev)                                                                         容器须启用 network_mode: host
+
+                          ...109.1.2.3.1.5.<cpu>.<pid>
+                          # 3.   平台内存字节     (MemAllocRev)                                                                       任务2 榜单与绘图规则
+                                                                                   明细表 · aiops_process_metric
+                          ...109.1.2.3.1.1.<cpu>.<pid>                                                                          1. 按最新 batch_id 查明细，分别取前五
+                                                                                               外
+                                                                                   • batch_id ( 键 ->   主表 id)                   2. 加载 Noto/WenQuanYi 中文字体防乱码
+                      •   索引⽰例：7.14753 -> pid = 14753                              • pid / process_name / cpu_5sec_pct          3. CPU 前五全 0 时保留饼图并文字说明
+
+                      · 内存 MiB = 字节数 / (1024 * 1024)                               • memory_bytes / memory_mib
+
+
+
+
+                   ④ 任务2 同批次最终交付物（标题须带：设备名 + IP + 批次号 + 采样时间）
+
+                           图 A · CPU 柱状图（文件名自定）                       图 B · CPU 饼图（文件名自定）                图 C · 内存柱状图（文件名自定）            图 D · 内存饼图（文件名自定）
+
+
+                           CPU 前五降序柱状图                                CPU 前五占比饼图                         内存前五降序柱状图                     内存前五占比饼图
+
+                           • 单位 %，柱顶标数值                               • 全 0 时留图位写说明                      • 单位 MiB，柱顶标数值                • 以本组前五合计为分母
+
+
+
+
+                           SNMPv3 复合索引对齐                  两表 1:N 建模       同批次排行绘图                                                                      H19 · 数据管道与避坑要点
+
+
+
+
+                                           图2 · 解题思路：三组 OID 复合索引对齐、两表建模与 Top 5 流程
+
+
+                指定技术                          第四部分共用 Python 环境
+               （04_network_observability/.venv/bin/python）；pysnmp SNMPv3（SHA + AES-
+               128）；SQLAlchemy ORM + PostgreSQL；Airflow 3.4.0 定时 DAG。
+
+
+                要求                   ① 三组 OID 必须按后缀复合索引（格式为 <cpuIndex>.<pid>，例如
+               7.14753）精确关联，不能按 Walk 返回顺序硬拼；② 每次采集作为一个独立批次写入数
+               据库（自定义表名带 aiops_ 前缀，包含批次主表与进程明细表，确保任务2能查到同一
+               轮快照）；③ Airflow DAG 每 60 秒调度一次并保持启用。
+
+
+                提示                   在 C8Kv 17.15 上，传统内存 OID（.18）返回全 0，请统一采集上表的 .1；
+               Airflow 容器沿用第 13 课的 host 网络模式即可让 SNMP 请求以 10.1.1.254 发出，顺
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/3/                                                                                                        5/10
+2026/12/20   晚上9:17                                                      年 月 日 · 作业详情
+                                                                      2026 12 3
+
+               利通过路由器的 SNMP-ACL。
+
+
+
+                   必交内容
+                   本题作业中必须附上以下代码和运行结果，逐项对应。
+
+                      代码       完成任务1所需的全部 Python 源码（数据库模型、SNMPv3 采集入
+                      库与 Airflow DAG，文件名自定）。
+
+                      结果1 · 采集入库终端截图                     手动运行一次采集代码，显示生成的批次编号、
+                      设备名、管理 IP、采样时间与入库进程条数（C8Kv 约 15 条）。
+
+                      结果2 · Airflow 网页截图                 打开 Airflow Web 界面，展示你的定时 DAG 处
+                      于启用状态，且至少有一次绿色成功运行记录。
+
+
+
+                预期输出            手动执行一次采集逻辑后的参考终端摘要（对应结果1；采样时间与进程条
+               数以实机为准）。
+
+                           采集入库 · 预期终端摘要
+
+
+                   写入完成：batch_id=1 device=C8Kv1.example.com ip=10.1.1.1 time=2026-11-30 21
+
+                                                                                                
+
+
+
+
+                   任务2 · 从同一轮样本计算前五排行并绘制四张图表
+
+
+                   主要任务
+                   从 PostgreSQL 读取最新同一个批次的进程记录，分别按 CPU 和内存降序取前五
+                   名，在终端打印左对齐排行表，并生成 4 张中文图表（图片文件名自定）。
+
+
+
+                文件安排            写一个查询绘图脚本（或并入你自己的程序结构），读取任务1写入的
+               PostgreSQL 数据库即可。
+
+               要交哪 4 张图 · 每张图长什么样：
+
+                   需要提交的图表（文件名自定）
+                                图形与数据内容                                           图上必须标出的要素
+
+                   图 A · 进程 CPU 前五柱                    按 5 秒 CPU 利用率降序            标题含设备名、IP、批次
+                   状图                                  排列的前 5 个进程                 号与采样时间；横轴标进
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/3/                                  6/10
+2026/12/20   晚上9:17                                                      年 月 日 · 作业详情
+                                                                      2026 12 3
+                 状图                                    排列的前 5 个进程                 号与采样时间；横轴标进
+                                                                                  程名与 PID；纵轴单位
+                                                                                  %，柱顶标数值
+
+                 图 B · 进程 CPU 前五占                      以本组 CPU 前五合计为              标题信息同上；若空闲路
+                 比饼图                                   分母计算内部占比                   由器 5 项合计为 0，须
+                                                                                  保留图位并在图内提示
+                                                                                  “合计为 0，占比无法计
+                                                                                  算”，不能报错崩溃
+
+
+                 图 C · 进程内存前五柱                         按平台进程内存（MiB）               标题含设备名、IP、批次
+                 状图                                    降序排列的前 5 个进程               号与采样时间；横轴标进
+                                                                                  程名与 PID；纵轴单位
+                                                                                  MiB，柱顶标精确数值
+
+
+                 图 D · 进程内存前五占                         以本组内存前五合计为分                标题信息同上；各扇区标
+                 比饼图                                   母计算内部占比                    进程名、PID 与百分比，
+                                                                                  文字清晰不重叠
+
+
+                指定技术            SQLAlchemy ORM 查询最新同一批次；matplotlib 绘制柱状图与饼图；f-
+               string 终端输出全部列左对齐。
+
+
+                要求        CPU 和内存两个榜单必须来自同一个批次（不能跨批次混算）；4 张图中文显
+               示正常无方块乱码，数据全部从数据库读取，严禁写死。
+
+
+                提示        课程 Linux 的 matplotlib 默认不带中文字体，画图前请显式选用系统中文字
+               体（如 Noto Sans CJK SC 或 WenQuanYi）并关闭负号乱码设置。空闲实验 C8Kv 上通常
+               只有 1–2 个进程 5 秒 CPU 非零，属于真实设备现象，画饼图时跳过 0 值扇区即可避免
+               文字叠在一起。
+
+
+
+                   必交内容
+                   本题作业中必须附上以下代码和运行结果，逐项对应。
+
+                      代码       查询数据库、打印榜单与绘制 4 张图表的完整代码（文件名自
+                      定）。
+
+                      结果1 · 终端排行截图                 运行查询脚本，清晰展示同一批次的设备/采样时
+                      间，以及 CPU 前五和内存前五两张左对齐表格。
+
+                      结果2 · 4 张成品图表                附上你生成的 4 张图（CPU 柱状图、CPU 饼图、内
+                      存柱状图、内存饼图，文件名自定），中文清晰无乱码、标题要素齐全。
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/3/                               7/10
+2026/12/20   晚上9:17                                                          年 月 日 · 作业详情
+                                                                          2026 12 3
+
+
+
+                预期输出            运行查询绘图代码后的参考终端表格（对应结果1；具体 PID、进程和数值
+               随你自己的实验台变化）。
+
+                           查询绘图 · 预期终端排行
+
+
+                 === C8Kv1.example.com (10.1.1.1) · 批次 #1 · 2026-11-30 21:30:39 ===
+                 CPU 前五（5 秒利用率 %）
+                 Rank PID             Process                         CPU(%)
+                 1        14753       linux_iosd-imag                 2
+                 2        9577        psd                             0
+                 3        10124       vman                            0
+                 4        10445       smand                           0
+                 5        10618       repm                            0
+
+
+                 内存前五（平台进程 RSS MiB）
+                 Rank PID             Process                         Memory(MiB)
+                 1        14753       linux_iosd-imag                 750.63
+                 2        13663       fman_fp_image                   156.78
+                 3        12351       dbm                             91.23
+                 4        10445       smand                           82.15
+                 5        11850       fman_rp                         72.93
+
+
+
+                预期输出            下方 4 张为参考样图，用来给你打样看版式和必备信息（对应结果2；你的
+               实机进程分布与数值以自己采集结果为准，不可能与样图完全一致）：
+
+
+
+
+                                               图3 · 参考样图：进程 CPU 前五柱状图
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/3/                         8/10
+2026/12/20   晚上9:17                                                      年 月 日 · 作业详情
+                                                                      2026 12 3
+
+
+
+
+                                              图4 · 参考样图：进程 CPU 前五占比饼图
+
+
+
+
+                                                图5 · 参考样图：进程内存前五柱状图
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/3/                     9/10
+2026/12/20   晚上9:17                                                      年 月 日 · 作业详情
+                                                                      2026 12 3
+
+                                              图6 · 参考样图：进程内存前五占比饼图
+
+
+
+
+        作业标准
+        1. 提供完整的代码，文件名可自定，文件之间的导入和引用须保持一致。
+
+        2. 提供在课堂Linux环境中运行效果的截图，包含题目要求的输入与结果。
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/3/                     10/10
+
