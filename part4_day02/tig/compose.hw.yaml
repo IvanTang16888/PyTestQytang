@@ -1,0 +1,22 @@
+# 第 14 课 lab/mdt_influxdb3/compose.yaml 的作业覆盖文件（课堂原文件不改）。
+# .133 的 CPU 不支持 AVX2，InfluxDB 3 改在 Windows 192.168.1.112 上运行：
+#   - telegraf：写入目标改为 http://192.168.1.112:8181（见同目录 telegraf.conf）
+#   - grafana ：数据源地址改为 http://192.168.1.112:8181（见同目录 influx.yaml）
+#   - 两者都不再依赖本机 influxdb 容器
+# 用法（在课堂 lab/mdt_influxdb3 目录执行）：
+#   docker compose -f compose.yaml -f ~/ai-coding-day01/part4_day02/tig/compose.hw.yaml \
+#     up -d --no-deps telegraf grafana
+
+services:
+  telegraf:
+    depends_on: !reset {}
+    volumes: !override
+      - /home/ivantang/ai-coding-day01/part4_day02/tig/telegraf.conf:/etc/telegraf/telegraf.conf:ro
+
+  grafana:
+    depends_on: !reset {}
+    volumes: !override
+      - grafana-data:/var/lib/grafana
+      - /home/ivantang/ai-coding-day01/part4_day02/tig/influx.yaml:/etc/grafana/provisioning/datasources/influx.yaml:ro
+      - ./grafana/provider.yaml:/etc/grafana/provisioning/dashboards/course.yaml:ro
+      - ./grafana/mdt.json:/var/lib/course/mdt.json:ro

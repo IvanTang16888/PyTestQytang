@@ -1,0 +1,14 @@
+apiVersion: 1
+datasources:
+  - name: Course InfluxDB 3
+    uid: lesson14-influx
+    type: influxdb
+    access: proxy
+    url: http://192.168.1.112:8181
+    isDefault: true
+    jsonData:
+      version: SQL
+      dbName: qytdb
+      insecureGrpc: true
+    secureJsonData:
+      token: $INFLUX_TOKEN

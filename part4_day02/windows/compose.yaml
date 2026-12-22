@@ -1,0 +1,47 @@
+name: hw04-day02-influx3
+
+# .133 的 CPU（Xeon E5-4650 v2）不支持 AVX2，InfluxDB 3 无法运行（exit 132）。
+# 因此 InfluxDB 3 + Explorer 改在 Windows Docker Desktop 上运行，
+# .133 上的 Telegraf 经 http://192.168.1.112:8181 写入，Grafana 经同一地址查询。
+# 镜像版本、启动参数与第 14 课 lab/mdt_influxdb3/compose.yaml 保持一致。
+
+services:
+  influxdb:
+    image: influxdb:3.12.2-core
+    environment:
+      INFLUX_TOKEN: ${INFLUX_TOKEN:?请在同目录 .env 中设置 INFLUX_TOKEN}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        printf '{"name":"_admin","token":"%s"}\n' "$$INFLUX_TOKEN" > /tmp/admin.json
+        exec influxdb3 serve --node-id classroom --object-store file --data-dir /var/lib/influxdb3/data --admin-token-file /tmp/admin.json --disable-authz health
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8181/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    ports: ["8181:8181"]
+    volumes:
+      - samples:/var/lib/influxdb3
+    restart: unless-stopped
+
+  explorer:
+    image: influxdata/influxdb3-ui:1.12.0
+    command: ["--mode=query"]
+    environment:
+      DEFAULT_INFLUX_SERVER: http://influxdb:8181
+      DEFAULT_INFLUX_DATABASE: qytdb
+      DEFAULT_API_TOKEN: ${INFLUX_TOKEN}
+      DEFAULT_SERVER_NAME: 课堂遥测
+    depends_on:
+      influxdb:
+        condition: service_healthy
+    ports: ["14888:8080"]
+    tmpfs: ["/app-root/config"]
+    volumes: ["explorer-data:/db"]
+    restart: unless-stopped
+
+volumes:
+  samples:
+  explorer-data:

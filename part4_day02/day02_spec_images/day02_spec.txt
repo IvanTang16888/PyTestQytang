@@ -1,0 +1,534 @@
+2026/12/20   晚上9:18                                                      年 月 日 · 作业详情
+                                                                      2026 12 4
+
+
+                      本期课程          课程日历                                                   中文
+
+
+
+
+        返回月历
+
+
+
+
+               作业详情
+
+
+
+         2026年12月4日 · 网络观测排障 第2天
+         已有 7 位学员提交，其中 7 份获得 A / A-。
+
+
+
+
+                  提交作业
+
+             仅支持 DOCX，单个文件最大 20 MB。
+             请尽量压缩文档中的图片，减少文件大小，并确保截图文字清晰后再上传。
+
+
+
+                选择文件        尚未选择文件                                                      提交作业
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/4/                             1/11
+2026/12/20   晚上9:18                                                      年 月 日 · 作业详情
+                                                                      2026 12 4
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/4/                     2/11
+2026/12/20   晚上9:18                                                                                 2026 12 4年 月 日 · 作业详情
+                                                                                                                                                                                
+
+         网络观测、测试与故障分析第2天作业
+
+
+              本次作业目标
+
+              用 C8Kv1 的 IP SLA TCP 探针监测一个可控 TCP 服务，通过 gRPC MDT 实时
+              推送至 Telegraf + InfluxDB 3 + Grafana；手动执行“正常 → 停服 → 恢
+              复”三阶段演练，在数据库与大盘中证明服务状态完整变化。本天以设备配
+              置、遥测接入与 Grafana 看板观测为主，无需强行编写业务脚本（可选查询
+              脚本仅作辅助）。
+
+
+
+              H20 · 实验拓扑：IP SLA TCP 业务探测流与 gRPC MDT 拨出遥测流
+              两条独立数据流并行：C8Kv1 主动握手 18899 测应用可用性，同时每 5 秒经 gRPC 57000 推送统计到 TIG
+
+
+
+               被测与拨出端 · C8Kv1                        IOS XE 17.15                        课程 Linux 宿主机（管理网桥 10.1.1.254）
+
+
+                                                                                           被测业务进程 · day02_01_tcp_service.py                                        TCP/18899
+
+
+                                                                                           · 监听 10.1.1.254:18899，按 Ctrl+C 随时模拟应用崩溃与恢复
+
+                                                                                           • 演练节奏：监听 20s → 停服 20s（同时 ping 对照）→ 重启 20s
+                 管理口 GigabitEthernet1                                   TCP SYN :18899
+                 10.1.1.1/24 (vrf clab-mgmt)
+                                                                                           Docker Compose · TIG 遥测平台（直接复用第14课 lab/mdt_influxdb3）
+
+                 ① IP SLA 99（TCP Connect）                                                    Telegraf 1.40              InfluxDB 3 Core             Grafana 13.3
+                 •   ⽬标：10.1.1.254 : 18899
+                                                                                            gRPC :57000                 Explorer :14888             :14300 (admin)
+                 · 周期 5s · control disable
+                                                                                            解码 MDT 写库                   qytdb (容器:8181)             状态卡+图+明细表
+                 • 停服时 ping 通、TCP 探针失败
+
+                                                                         gRPC :57000
+                 ② gRPC MDT 订阅 14999
+                 •   接收端：10.1.1.254 : 57000                                                任务2 SQL 核验 · day02_02_check_influx.py                         docker compose exec
+
+                 · 编码：kvGPB · 周期 5s (500)
+                         ：
+                 • XPath sla-oper-entry                                                    · 在 Explorer (:14888) 或经 docker compose exec 查询 qytdb，核对序列 [1, 0, 1]
+
+
+
+
+                 IP SLA TCP 探测               gRPC MDT 拨出            SQL 查询核验                                                                 H20 · 应用层端口探测 vs 三层 ICMP Ping 对照
+
+
+
+
+                                             图1 · 实验拓扑：IP SLA 业务探测流与 gRPC MDT 遥测拨出流
+
+
+         文件命名说明 下文文件名仅供参考，可以自定；改名后，导入、路径及配置中的引用须保持一
+         致。
+
+
+
+
+                     任务1 · 搭建可控 TCP 服务、IP SLA TCP 探针与 gRPC
+                     MDT 拨出
+
+
+                      主要任务
+
+                      在课程 Linux 上起一个随时可停启的 TCP 测试服务（监听
+                      10.1.1.254:18899），参考第 14 课把 Telegraf + InfluxDB 3 + Grafana
+                      （TIG）遥测栈拉起来，再在 C8Kv1 上配好 IP SLA 99 探针和 gRPC MDT 订阅
+                    14999 验证探针返回 OK 且遥测订阅进入
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/4/                                    V lid / C                   t d 状态                                           3/11
+2026/12/20   晚上9:18                                                      年 月 日 · 作业详情
+                                                                      2026 12 4
+                   14999，验证探针返回 OK 且遥测订阅进入 Valid / Connected 状态。
+
+
+
+                文件安排            本任务无需按固定文件名拆写一堆配置文件：TIG 栈直接复用第 14 课
+               现成目录启动，TCP 测试服务和 C8Kv1 配置直接参考下方代码块运行即可。
+
+
+                实验准备            按三步把环境拉起来（不作考点）：① 在学员代码仓库根目录拉起
+               C8Kv1，并直接进入第 14 课课堂目录
+               04_network_observability/lesson14_prometheus_alerting/lab/mdt_influxdb3 执行
+               docker compose up -d 拉起课堂现成的 TIG 遥测栈（Telegraf 监听
+               10.1.1.254:57000，InfluxDB 3 Explorer 入口 http://196.21.5.228:14888，
+               Grafana 入口 http://196.21.5.228:14300，账号 admin / ********；不要另起第二
+               套 Telegraf 避免争用 57000 端口）；② 运行下方 TCP 测试服务监听 18899 端口；
+               ③ 登录 C8Kv1 刷入下方 IP SLA 与 MDT 订阅配置。
+
+                           课程 Linux（学员代码仓库根目录） · 1. 拉起 C8Kv1 拓扑                         Shell
+
+
+                   (cd 01_python_basics/lesson02_containerlab/two-c8kv && TWO_C8KV_ASA_BRIDGE
+
+                                                                                                
+
+
+
+                           课程 Linux · 2. 可控 TCP 测试服务（直接保存运行，随时按 Ctrl+C …                Python
+
+
+                   """在管理网桥 10.1.1.254:18899 启动可控 TCP 测试服务。"""
+                   import socket
+                   from datetime import datetime
+
+
+                   HOST = "10.1.1.254"
+                   PORT = 18899
+
+
+
+
+                   def serve():
+                       with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
+                             server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                             server.bind((HOST, PORT))
+                             server.listen(16)
+                             print(f"[{datetime.now():%H:%M:%S}] TCP 测试服务已监听 {HOST}:{POR
+                             try:
+                                   while True:
+                                         conn, addr = server.accept()
+                                         print(f"[{datetime.now():%H:%M:%S}] 收到来自 {addr[0]}:{ad
+                                         conn.close()
+                             except KeyboardInterrupt:
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/4/                                  4/11
+2026/12/20   晚上9:18                                                      年 月 日 · 作业详情
+                                                                      2026 12 4
+
+                                   print(f"\n[{datetime.now():%H:%M:%S}] 已停止监听 {HOST}:{PORT}
+
+
+
+
+                   if __name__ == "__main__":
+                         serve()
+
+                                                                                               
+
+
+               将上方代码保存为 tcp_service.py （文件名自定），在课程 Linux 另开一个终
+               端启动监听：
+
+                           课程 Linux · 启动可控 TCP 测试服务（演练停服时按 Ctrl+C）                      Shell
+
+
+                   python tcp_service.py
+
+
+
+                           C8Kv1# · 3a. 先启用 NETCONF（首次开启后等待约 60 秒待 confd 就绪）             text
+
+
+                   configure terminal
+                   netconf-yang
+                   end
+
+
+
+                           C8Kv1# · 3b. 服务就绪后下发 IP SLA 99 与 gRPC MDT 订阅 14999            text
+
+
+                   configure terminal
+                   ip sla 99
+                      tcp-connect 10.1.1.254 18899 control disable
+                      vrf clab-mgmt
+                      frequency 5
+                      timeout 2000
+                      threshold 1000
+                   exit
+                   ip sla schedule 99 life forever start-time now
+                   !
+                   telemetry ietf subscription 14999
+                      encoding encode-kvgpb
+                      filter xpath /ip-sla-ios-xe-oper:ip-sla-stats/sla-oper-entry
+                      stream yang-push
+                      source-vrf clab-mgmt
+                      source-address 10.1.1.1
+                      update-policy periodic 500
+                      receiver ip address 10.1.1.254 57000 protocol grpc-tcp
+                   exit
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/4/                                 5/11
+2026/12/20   晚上9:18                                                                                       2026 12 4年 月 日 · 作业详情
+                 end
+
+
+               图2 汇总了 IOS XE 的 4 个高频避坑点、返回码到 1/0 的映射方式以及任务2的
+               三阶段故障演练节奏，动手前先对照看一遍。
+
+
+                 H20 · 解题思路：四项 IOS XE 必配要点与三阶段故障演练时间轴
+                 四个避坑点与正文要求一一对应；确认订阅 Valid / Connected 后，按 20s×3 阶段采集并核验 1→0→1
+
+
+                   ① 关闭 Responder 协商                         ② VRF 与阈值约束                                 ③ 精准 XPath 与源地址                        ④ 等待 confd 与 SQL 映射
+
+                   · 必须加 control disable                     •   探针绑定 vrf clab-mgmt                      • /ip-sla-ios-xe-oper:                 · 开 netconf-yang 后等 ~60s
+
+                   •   否则先发 UDP/1967 导致                      • frequency 5 / timeout 2000                  ip-sla-stats/sla-oper-entry          •   核验 State: Valid / Connected
+                       返回 No connection                      • threshold 1000 <= timeout                 • source-vrf clab-mgmt                 • MDT: 'ret-code-ok' -> 1
+
+                   • 目标 10.1.1.254:18899                     • 否则被 IOS XE 拒绝调度                           • periodic 500 (5秒拨出)                  • 其余 (ret-code-unknown) -> 0
+
+
+
+
+                   任务2 · 三阶段演练时间轴（每阶段约 20 秒，产出 10–15 条 5 秒采样）
+
+                         阶段 1 · 正常监听（约 20s）                                 阶段 2 · 人为停服（约 20s）                                     阶段 3 · 服务恢复（约 20s）
+
+                         运行 day02_01_tcp_service.py                         Ctrl+C 停服 + C8Kv1 ping 对照                              重新启动 day02_01_tcp_service.py
+
+                         • TCP 18899 三次握手正常                                 • ping vrf clab-mgmt 10.1.1.254 -> 3/3 通               • TCP 18899 握手恢复成功
+
+                         • CLI 显示 OK，MDT 上报 ret-code-ok                     • MDT 上报 ret-code-unknown -> 状态 0                      • MDT 返回码回到 ret-code-ok -> 1
+
+                         • SQL 映射为 1，success_count 递增                       • failure_count 递增，证明端口已挂                              • SQL 核验输出状态序列 [1, 0, 1]
+
+                         • Grafana 状态卡显示绿色 UP 正常                            • Grafana 变红 DOWN，阶梯跌至 0                               • Grafana 恢复绿色 UP 与完整明细表
+
+
+
+
+                         正常阶段 (1 / UP)          故障阶段 (0 / DOWN)         恢复阶段 (1 / UP)                                                                    Grafana 实拍参考界面见下方图3与图4
+
+
+
+
+                                               图2 · 解题思路：配置避坑要点与三阶段故障演练时间轴
+
+
+                指定技术                       Cisco IOS XE IP SLA TCP Connect 探针与 gRPC Dial-Out MDT 订阅；
+               Telegraf + InfluxDB 3 + Grafana（TIG）遥测栈。
+
+
+                要求               确认路由器上同时满足两项正常现象：① MDT 订阅 14999 状态为 Valid 且
+               接收端 10.1.1.254:57000 为 Connected；② TCP 测试服务运行期间，IP SLA 99 返
+               回码为 OK、成功计数持续增长、失败计数为 0。
+
+
+                提示               若首次开启 netconf-yang 后订阅显示 Invalid，等约 60 秒让 confd 加载
+               完毕再重新核对即可；其余如 control disable、threshold 不大于 timeout、
+               source-vrf clab-mgmt 等要点均已体现在上方配置框与图2中。
+
+
+
+                   必交内容
+                   本任务重点验收以下两项现场现象截图，逐项对应。
+
+                         结果1 · 路由器订阅验证截图                                           在 C8Kv1 执行 show telemetry ietf
+                       subscription 14999 detail：清晰显示 State: Valid、XPath 为 /ip-
+                       sla-ios-xe-oper:ip-sla-stats/sla-oper-entry、接收端 grpc-
+                       tcp://10.1.1.254:57000 状态为 Connected。
+
+                         结果2 · 探针正常统计截图                                        服务监听期间在 C8Kv1 执行 show ip sla
+                       statistics 99：返回码为 OK，成功计数持续增长、失败计数为 0。
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/4/                                                                                                               6/11
+2026/12/20   晚上9:18                                                            年 月 日 · 作业详情
+                                                                            2026 12 4
+
+
+
+
+                预期输出            在 C8Kv1 特权模式分别执行下方两条命令，逐项对应结果1与结果2。
+
+                           C8Kv1# · 命令 1（对应结果1：核对 MDT 订阅状态）                                   text
+
+
+                 show telemetry ietf subscription 14999 detail
+
+
+
+                           C8Kv1# show telemetry ietf subscription 14999 detail · 预期关键输出
+
+
+                      Subscription ID: 14999
+                      State: Valid
+                        XPath: /ip-sla-ios-xe-oper:ip-sla-stats/sla-oper-entry
+                        Period: 500
+                      Source VRF: clab-mgmt
+                      Source Address: 10.1.1.1
+                      Named Receivers:
+                        grpc-tcp://10.1.1.254:57000                   ...     Connected
+
+
+
+                           C8Kv1# · 命令 2（对应结果2：核对 IP SLA 探针正常统计）                              text
+
+
+                 show ip sla statistics 99
+
+
+
+                           C8Kv1# show ip sla statistics 99 · 预期关键输出
+
+
+                 IPSLA operation id: 99
+                        Latest RTT: 1 milliseconds
+                 Latest operation start time: 13:35:08 UTC Mon Nov 30 2026
+                 Latest operation return code: OK
+                 Number of successes: 14
+                 Number of failures: 0
+                 Operation time to live: Forever
+
+
+
+
+                 任务2 · 三阶段故障恢复演练与 InfluxDB 3 / Grafana 验
+                 证
+
+
+                   主要任务
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/4/                                  7/11
+2026/12/20   晚上9:18                                                      年 月 日 · 作业详情
+                                                                      2026 12 4
+
+
+                   手动执行“正常 → 停服 → 恢复”三阶段演练，在停服期间用 ping 证明主机仍
+                   然在线，随后在 InfluxDB 3 查询结果与 Grafana 看板中完整呈现出服务从正
+                   常（1）跌落到中断（0）再恢复（1）的闭环现象。
+
+
+
+                文件安排            查询数据库与搭建看板的方式自定：可以直接打开第 14 课现成的
+               InfluxDB 3 Explorer（http://196.21.5.228:14888）运行下方 SQL，或写 Python 脚
+               本经 docker compose exec 查询课堂 influxdb 容器；看板直接在第 14 课 Grafana
+               （http://196.21.5.228:14300，admin / ********）的已有 qytdb 数据源上新建 3
+               个面板即可。
+
+                            InfluxDB 3 · 查询 IP SLA 三阶段状态跳变的参考 SQL（Explorer 或容器…                   sql
+
+
+                   SELECT
+                        time,
+                        source,
+                        oper_id,
+                        latest_return_code,
+                        CASE WHEN latest_return_code = 'ret-code-ok' THEN 1 ELSE 0 END AS serv
+                        success_count,
+                        failure_count
+                   FROM "Cisco-IOS-XE-ip-sla-oper:ip-sla-stats/sla-oper-entry"
+                   WHERE source = 'C8Kv1' AND CAST(oper_id AS VARCHAR) = '99' AND time >= now
+                   ORDER BY time ASC;
+
+                                                                                                       
+
+
+               三阶段演练步骤与预期现象：
+
+
+                   阶段                                 操作方式                        应该看到的现象
+
+
+                   阶段 1 · 正常（约 20                     保持 TCP 18899 测试服            MDT 上报 ret-code-ok
+                   秒）                                 务正常运行                       （状态 1），OK 计数递
+                                                                                  增，Grafana 实时卡亮
+                                                                                  绿 UP
+
+                   阶段 2 · 停服（约 20                     按 Ctrl+C 停掉测试服              ping 100% 通（证明主
+                   秒）                                 务；同时在 C8Kv1 上执              机在线），但 MDT 上报
+                                                      行 ping vrf clab-mgmt        ret-code-unknown（状
+                                                      10.1.1.254 repeat 3         态 0）、Fail 计数递
+                                                                                  增，Grafana 实时卡变
+                                                                                  红 DOWN、趋势线跌到 0
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/4/                                         8/11
+2026/12/20   晚上9:18                                                      年 月 日 · 作业详情
+                                                                      2026 12 4
+
+                 阶段 3 · 恢复（约 20                       重新启动 TCP 18899 测            MDT 恢复 ret-code-ok
+                 秒）                                   试服务                         （状态 1），OK 计数重
+                                                                                  新增长，Grafana 实时
+                                                                                  卡回绿 UP、阶梯图呈现
+                                                                                  完整 1 → 0 → 1
+
+
+                指定技术            InfluxDB 3 SQL 查询（用 CASE WHEN latest_return_code = 'ret-
+               code-ok' THEN 1 ELSE 0 END 映射 1/0）；Grafana 实时状态卡、stepAfter 阶梯趋
+               势图与明细表。
+
+
+                要求        ① 必须交出停服期间 C8Kv1 仍能 ping 通 10.1.1.254 的截图，用来说明
+               “主机活着但业务端口挂了”只能靠应用/TCP 探针发现；② 数据库查询结果与 Grafana
+               看板必须完整体现 1 → 0 → 1 三段状态变化及 OK/Fail 计数变化。
+
+
+                提示        ① 正常时 MDT 字段 latest_return_code 为 ret-code-ok，停服建连失败
+               时 C8Kv 17.15 的遥测统一上报为 ret-code-unknown，因此在 SQL 和 Grafana 中统
+               一用“等于 ret-code-ok 判 1、其余判 0”最稳妥；② 在 Grafana 搭建 Stat 实时状
+               态卡或表格状态列时，打开面板右侧独立的 Value mappings → Add value mappings
+               分组，新增两条 Value 映射： 1 显示为 UP （颜色选绿色 Green）、 0 显示为
+                DOWN （颜色选红色 Red），阶梯图在 Graph styles 里将 Line interpolation 设为
+
+                Step after     即可呈现清晰方块阶梯。
+
+
+
+                   必交内容
+                   本任务重点验收以下三项演练现象与结果截图，逐项对应（如编写了可选查询脚
+                   本可一并附上源码）。
+
+                       结果1 · 停服期 Ping 对照截图                    阶段2停掉 TCP 测试服务期间，在 C8Kv1
+                      执行 ping vrf clab-mgmt 10.1.1.254 repeat 3（显示 100% 3/3 通），
+                      证明三层主机仍在线。
+
+                       结果2 · InfluxDB 3 三阶段状态跳变截图                     在 InfluxDB 3 Explorer 运行上
+                      方 SQL 截出结果表（或运行可选 Python 查询脚本截出终端表）：清晰看
+                      到 latest_return_code 经历 ret-code-ok → ret-code-unknown →
+                      ret-code-ok、service_up 依次呈现 1 → 0 → 1，以及 success_count
+                      / failure_count 的同步增长。
+
+                       结果3 · Grafana 看板截图                截出完整看板效果：包含实时状态卡（绿 UP
+                      正常 / 红 DOWN 断开）、同一时间窗内的 1 → 0 → 1 阶梯折线图，以
+                      及下方近期 IP SLA 采集状态明细表（参考下方图3、图4样图）。
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/4/                                    9/11
+2026/12/20   晚上9:18                                                       年 月 日 · 作业详情
+                                                                      2026 12 4
+
+
+
+
+                预期输出            阶段2停服期 C8Kv1 的 ping 结果（对应结果1）以及三阶段结束后在
+               InfluxDB 3 Explorer 运行上方 SQL 得到的状态变化表（对应结果2；按每阶段 20
+               秒、5 秒一次遥测计算，通常产出 10–15 行记录，下方为实测 11 行参考形态；在
+               Explorer 里直接看到 service_up 列依次经历 1 → 0 → 1 即为达标，无需强求额
+               外汇总行）：
+
+                           C8Kv1# · 阶段2停服期 Ping 对照预期输出（三层主机仍在线）
+
+
+                   C8Kv1#ping vrf clab-mgmt 10.1.1.254 repeat 3
+                   Sending 3, 100-byte ICMP Echos to 10.1.1.254, timeout is 2 seconds:
+                   !!!
+                   Success rate is 100 percent (3/3), round-trip min/avg/max = 1/2/4 ms
+
+
+
+                           InfluxDB 3 Explorer SQL 查询 · 预期三阶段状态跳变结果表（参考 11 行）
+
+
+                   time                           source        oper_id   latest_return_code   service_up    s
+                   2026-11-30T13:35:08            C8Kv1         99        ret-code-ok          1             1
+                   2026-11-30T13:35:13            C8Kv1         99        ret-code-ok          1             1
+                   2026-11-30T13:35:18            C8Kv1         99        ret-code-ok          1             1
+                   2026-11-30T13:35:23            C8Kv1         99        ret-code-ok          1             1
+                   2026-11-30T13:35:28            C8Kv1         99        ret-code-unknown     0             1
+                   2026-11-30T13:35:33            C8Kv1         99        ret-code-unknown     0             1
+                   2026-11-30T13:35:38            C8Kv1         99        ret-code-unknown     0             1
+                   2026-11-30T13:35:43            C8Kv1         99        ret-code-unknown     0             1
+                   2026-11-30T13:35:48            C8Kv1         99        ret-code-ok          1             1
+                   2026-11-30T13:35:53            C8Kv1         99        ret-code-ok          1             1
+                   2026-11-30T13:35:58            C8Kv1         99        ret-code-ok          1             2
+
+                                                                                                           
+
+
+
+                预期输出            下方图3与图4为 Grafana 13.3 实跑截取的看板参考样图（对应结果
+               3）：正常/恢复时左上状态卡亮绿 UP、停服时亮红 DOWN，右上完整呈现 1 → 0 → 1
+               阶梯线，下方明细表展示近期采集状态与成功/失败计数。
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/4/                                              10/11
+2026/12/20   晚上9:18                                                      年 月 日 · 作业详情
+                                                                      2026 12 4
+
+
+
+
+               图3 · 参考样图：服务正常/恢复态 Grafana 看板（绿 UP + 1→0→1 趋势 + 近期明细表）
+
+
+
+
+                      图4 · 参考样图：停服故障态 Grafana 看板（红 DOWN + 阶梯跌落 + 故障明细表）
+                                                                                        
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/4/                         11/11
+
