@@ -14,8 +14,8 @@ def main():
     if SERVER not in servers:
         sys.exit(f"核对失败：服务器列表中没有 {SERVER}")
     if severity not in EXPECTED:
-        sys.exit(f"核对失败：trap 级别是 {severity}，不是 notifications（5）")
-    print(f"日志服务器仍包含 {SERVER}，trap 级别已从 warnings（4）改为 notifications（5）")
+        sys.exit(f"核对失败:trap 级别是 {severity}，不是 notifications(5)")
+    print(f"日志服务器仍包含 {SERVER},trap 级别已从 warnings(4)改为 notifications(5)")
 
 
 if __name__ == "__main__":
