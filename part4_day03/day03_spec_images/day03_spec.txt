@@ -1,0 +1,699 @@
+2026/12/21   晚上10:13                                                      年 月 日 · 作业详情
+                                                                       2026 12 21
+
+
+                       本期课程         课程日历                                                    中文
+
+
+
+
+        返回月历
+
+
+
+
+               作业详情
+
+
+
+         2026年12月21日 · 网络观测排障 第3天
+         已有 3 位学员提交，其中 0 份获得 A / A-。
+
+
+
+
+                  提交作业
+
+             仅支持 DOCX，单个文件最大 20 MB。
+             请尽量压缩文档中的图片，减少文件大小，并确保截图文字清晰后再上传。
+
+
+
+                选择文件       尚未选择文件                                                        提交作业
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/21/                             1/14
+2026/12/21   晚上10:13                                                      年 月 日 · 作业详情
+                                                                       2026 12 21
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/21/                     2/14
+2026/12/21   晚上10:13                                                                                   年 月 日 · 作业详情
+                                                                                                    2026 12 21
+                                                                                                                                                                             
+
+         网络观测、测试与故障分析第3天作业
+
+
+              本次作业目标
+
+              用一份声明式 YAML 通过 gNMI（接口用 update、OSPF 用 replace）批量配
+              通两台 C9800 的业务口与 OSPF 1；再注释和取消注释 YAML 中的业务网段，
+              验证本端 OSPF 配置与对端学到的路由同步增删。
+
+
+
+              H21 · 实验拓扑：双 C9800（two-c9800.clab.yml）与 gNMI 声明式配置规划
+              两台初始仅配管理口 Gi1 与 gNMI 证书；全部业务接口（/24）由 update 下发，OSPF 1 由 replace 接管
+
+
+               控制端 · 课程 Linux（two-c9800-mgmt 网关 192.168.98.254/24）
+
+                 声明式数据集 · device_ospf.yaml                                                     下发脚本 · day03_01_gnmi_apply_ospf.py
+
+                 · 统一声明 C9800-1 与 C9800-2 的 4 个业务口（/24）及 OSPF 1                                · 同一次 Set RPC：接口走 update（保 Gi1），OSPF 1 走 replace
+
+
+
+
+                            gNMI TLS :9339（update + replace）                                                                gNMI TLS :9339（update + replace）
+
+
+               1 号设备 · C9800-1                                 RID 1.1.1.1                                       2 号设备 · C9800-2                               RID 2.2.2.2
+
+
+
+                Gi1 管理口（手工初始化 · 不触碰）                                                                              Gi1 管理口（手工初始化 · 不触碰）
+                192.168.98.1/24 · gNMI :9339                                                                      192.168.98.2/24 · gNMI :9339
+
+
+                 gNMI 下发：4 个业务口（/24）+ OSPF 1                                 Gi2    eth1 <-> eth1          Gi2     gNMI 下发：4 个业务口（/24）+ OSPF 1
+                      ：             （ ）
+                 • Gi2 172.16.12.1/24 p2p                                           172.16.12.0/24                      ：             （ ）
+                                                                                                                   • Gi2 172.16.12.2/24 p2p
+                 • Lo0：1.1.1.1/24（Router ID）                                        OSPF 1 (FULL)                       ：          （        ）
+                                                                                                                   • Lo0 2.2.2.2/24 Router ID
+                 • Lo1：10.1.1.1/24 | Lo2：10.1.2.1/24                                                               • Lo1：10.2.1.1/24 | Lo2：10.2.2.1/24
+                 •   宣告：172.16.12.0/24、1.1.1.0/24、10.1.1-2.0/24                                                    · 任务2 注释 10.2.2.0/24 验证 replace 撤回
+
+
+
+
+                  gNMI 配置下发（update + replace）           Gi2 直连 OSPF 1 邻接           任务2 注释验证点                                H21 · 手工只配管理口与证书，业务口与 OSPF 全由 gNMI 下发
+
+
+
+
+                            图1 · 实验拓扑：双 C9800 Containerlab 直连拓扑与 gNMI 声明式配置规划
+
+
+         文件命名说明 下文文件名仅供参考，可以自定；改名后，导入、路径及配置中的引用须保持一
+         致。
+
+
+
+
+                     任务1 · 用 gNMI 区分接口 update 与 OSPF replace 统一
+                     配置两台 C9800
+
+
+                       主要任务
+
+                       保存下方给定的双设备声明式 YAML 清单，编写一个 gNMI 下发脚本（文件名自
+                       定）：经 gNMI TLS 9339 依次连接 C9800-1（192.168.98.1）与 C9800-2
+                       （192.168.98.2），接口部分走 update（merge）配好业务互联口 Gi2 和三个
+                       /24 环回口（保留管理口 Gi1），OSPF 进程 1 走 replace 整棵替换，使两台
+                       设备自动建立 FULL 邻接并互学业务网段。
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/21/                                                                                                             3/14
+2026/12/21   晚上10:13                                                      年 月 日 · 作业详情
+                                                                       2026 12 21
+
+
+
+
+                文件安排           直接复制下方 YAML 数据清单，新写 1 个 gNMI 下发脚本即可（文件名
+               自定；两台 C9800 均不要手工敲任何业务接口或 OSPF 命令）。
+
+
+                实验准备           本段仅为环境底座准备（不作考点），依次按步骤 ①–⑤ 粘贴执行即可
+               进入下方核心考点（接口 update 与 OSPF replace）。本题使用两台独立 C9800-CL
+               （C9800-1: 192.168.98.1 ↔ C9800-2: 192.168.98.2，独立管理网 192.168.98.0/24
+               以避免与 10.1.1.0/24 业务环回冲突），拓扑文件 two-c9800.clab.yml 与配套
+                start-wlc.sh      已预置在学员代码仓库
+                04_network_observability/lesson14_prometheus_alerting/lab/two-c9800/           目录，两台
+               业务互联口 eth1（设备内 GigabitEthernet2）直连。
+
+               ① 启动双 C9800 拓扑：
+
+                           ① 课程 Linux（学员代码仓库根目录） · 启动双 C9800 拓扑                                    Shell
+
+
+                   cd 04_network_observability/lesson14_prometheus_alerting/lab/two-c9800
+                   mkdir -p state/c9800-1 state/c9800-2
+                   containerlab deploy -t two-c9800.clab.yml
+                   pwd    # 记下输出路径，供步骤 ② 个人电脑 VNC 转发使用
+
+
+               ② 建立两台 C9800 的 VNC 转发（单台原理见第 14 课 14.4 节，双机差异如下
+               表）：
+
+                   设备                       VNC 本地转发端口                 主机名 / 管理口 Gi1（网关
+                                                                                    独立证书包（./cer
+                                                                                        .254）
+
+                   C9800-1                  127.0.0.1::5915            C9800-1 /         certs/192.168.9
+                                            （state/c9800-              192.168.98.1/24   8.1.p12
+                                            1/vnc）
+
+                   C9800-2                  127.0.0.1::5916            C9800-2 /         certs/192.168.9
+                                            （state/c9800-              192.168.98.2/24   8.2.p12
+                                            2/vnc）
+
+                                                                                                          
+
+
+               在个人电脑终端转发两台 VNC（密码登录课程 Linux 时去掉 -i
+               ~/.ssh/id_ed25519_course），用 TigerVNC 依次连入（首次开机按 no → 临时
+               密码 ********.com → 按 0 进 CLI）：
+
+                           ② 个人电脑终端 · 建立两台 C9800 的 VNC SSH 转发（与第 14 课运行 …                          Shell
+
+
+                   ssh -i ~/.ssh/id ed25519 course -o ExitOnForwardFailure=yes -N \
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/21/                                           4/14
+2026/12/21   晚上10:13
+                  ss         /.ss / d_ed 55 _cou se               o    tO 年o 月a 日d · a作业u详情e yes
+                                                                       2026 12 21
+                                                                                                   \
+                    -L 127.0.0.1:5915:<上一步pwd输出的路径>/state/c9800-1/vnc \
+                    -L 127.0.0.1:5916:<上一步pwd输出的路径>/state/c9800-2/vnc \
+                    root@<你的课程Linux管理IP>
+
+
+
+                           ③ 两台 C9800 的 VNC Console · 手工配置管理口、时区与 SSH（C9800-2…                          text
+
+
+                 configure terminal
+                 hostname C9800-1
+                 no ip domain lookup
+                 ip domain name qytang.com
+                 clock timezone CST 8 0
+                 interface GigabitEthernet1
+                   no switchport
+                   ip address 192.168.98.1 255.255.255.0
+                   no shutdown
+                 exit
+                 ip route 0.0.0.0 0.0.0.0 192.168.98.254
+                 username admin privilege 15 secret ********
+                 line vty 0 15
+                   login local
+                   transport input ssh
+                 exit
+                 crypto pki trustpoint qytgnmi
+                   revocation-check none
+                 exit
+                 end
+
+
+               ④ 校准设备时钟并独立签发、导入两份设备证书（避免覆盖课堂共享的
+               /QYT_NGINX/server.crt）：SSH 登录两台设备后先执行 show clock detail，若
+               时间与当前日期偏差明显，在课程 Linux 运行 LC_ALL=C TZ=Asia/Shanghai
+               date "+clock set %H:%M:%S %d %b %Y" 把输出命令分别贴回两台 C9800#；随后
+               在 two-c9800 目录执行下方命令只读引用课程 CA（/QYT_NGINX/cfssl/）在本地
+               ./certs/ 生成 192.168.98.1.p12 与 192.168.98.2.p12（若 cfssl 打印 This
+               certificate lacks a "hosts" field 警告属于正常提示，直接忽略即可）。生
+               成后用 base64 certs/192.168.98.1.p12（与 .2.p12）导出文本，分别在两台设
+               备的 SSH 会话执行 crypto pki import qytgnmi pkcs12 terminal password
+               ******** 粘贴并输入 quit 导入：
+
+                           ④ 课程 Linux（two-c9800 目录） · 独立签发两台 C9800 证书包（不改…                             Shell
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/21/                                           5/14
+2026/12/21   晚上10:13                                                      年 月 日 · 作业详情
+                                                                       2026 12 21
+
+
+                   mkdir -p certs
+                   for ip in 192.168.98.1 192.168.98.2; do
+                       printf '{"CN":"%s","hosts":["%s"],"key":{"algo":"rsa","size":2048}}' "$i
+                       /QYT_NGINX/cfssl/cfssl gencert -ca=/QYT_NGINX/cfssl/ca.cer -ca-key=/QYT_
+                         -config=/QYT_NGINX/cfssl/ca-config.json -profile=server "certs/$ip-csr
+                         | /QYT_NGINX/cfssl/cfssl-json -bare "certs/$ip"
+                       openssl pkcs12 -export -in "certs/$ip.pem" -inkey "certs/$ip-key.pem" \
+                         -certfile /QYT_NGINX/cfssl/ca.cer -out "certs/$ip.p12" -passout pass:********
+                         -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1
+                   done
+
+                                                                                               
+
+
+
+                           ⑤ 两台 C9800 的 SSH 会话 · 手工启用 gNMI TLS 9339                      text
+
+
+                   configure terminal
+                   aaa new-model
+                   aaa authentication login default local
+                   aaa authorization exec default local
+                   netconf-yang
+                   gnxi
+                   gnxi secure-password-auth
+                   gnxi secure-trustpoint qytgnmi
+                   gnxi secure-server
+                   end
+
+
+               切记：两台设备的 GigabitEthernet2、Loopback0/1/2 和 router ospf 1 全部
+               留空不要手配，统一留给任务 1 的 gNMI 脚本下发。
+
+                给定输入             device_ospf.yaml 的完整内容如下（严格遵守统一 /24 掩码、
+
+               Loopback0 作 Router ID、OSPF 进程 1 规范），点击代码框右上角“复制”后保存，运
+               行前把 password 改为实验设备密码 ********。
+
+                           device_ospf.yaml                                              yaml
+
+
+                   common:
+                       port: 9339
+                       username: admin
+                       password: 填写你的设备密码
+                       ca_cert: /QYT_NGINX/cfssl/ca.cer
+
+
+                   # 两台 C9800 初始只有管理口 Gi1（192.168.98.1 / 192.168.98.2）与 gNMI 证书
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/21/                                6/14
+2026/12/21   晚上10:13 两台     C 800 初始只有管理口 G                    （          68.年12
+                                                                       . 2026 8.月21/日 · 作业 情 8. ）与 g
+                                                                                         .详68.         证书
+                 # interfaces 走 gNMI update（merge），保留管理口 Gi1；ospf 走 gNMI replace
+                 devices:
+                    - name: C9800-1
+                       host: 192.168.98.1
+                       interfaces:
+                          gigabit_ethernet:
+                             - name: "2"
+                                description: LINK-TO-C9800-2
+                                ip: 172.16.12.1
+                                mask: 255.255.255.0
+                          loopback:
+                             - name: 0
+                                description: ROUTER-ID
+                                ip: 1.1.1.1
+                                mask: 255.255.255.0
+                             - name: 1
+                                description: LAN-1-1
+                                ip: 10.1.1.1
+                                mask: 255.255.255.0
+                             - name: 2
+                                description: LAN-1-2
+                                ip: 10.1.2.1
+                                mask: 255.255.255.0
+                       ospf:
+                          process_id: 1
+                          router_id: 1.1.1.1
+                          networks:
+                             - ip: 172.16.12.0
+                                wildcard: 0.0.0.255
+                                area: 0
+                             - ip: 1.1.1.0
+                                wildcard: 0.0.0.255
+                                area: 0
+                             - ip: 10.1.1.0
+                                wildcard: 0.0.0.255
+                                area: 0
+                             - ip: 10.1.2.0
+                                wildcard: 0.0.0.255
+                                area: 0
+
+
+                    - name: C9800-2
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/21/                                        7/14
+2026/12/21   晚上10:13                                                      年 月 日 · 作业详情
+                                                                       2026 12 21
+
+                       host: 192.168.98.2
+                       interfaces:
+                          gigabit_ethernet:
+                             - name: "2"
+                                description: LINK-TO-C9800-1
+                                ip: 172.16.12.2
+                                mask: 255.255.255.0
+                          loopback:
+                             - name: 0
+                                description: ROUTER-ID
+                                ip: 2.2.2.2
+                                mask: 255.255.255.0
+                             - name: 1
+                                description: LAN-2-1
+                                ip: 10.2.1.1
+                                mask: 255.255.255.0
+                             - name: 2
+                                description: LAN-2-2
+                                ip: 10.2.2.1
+                                mask: 255.255.255.0
+                       ospf:
+                          process_id: 1
+                          router_id: 2.2.2.2
+                          networks:
+                             - ip: 172.16.12.0
+                                wildcard: 0.0.0.255
+                                area: 0
+                             - ip: 2.2.2.0
+                                wildcard: 0.0.0.255
+                                area: 0
+                             - ip: 10.2.1.0
+                                wildcard: 0.0.0.255
+                                area: 0
+                             - ip: 10.2.2.0
+                                wildcard: 0.0.0.255
+                                area: 0
+
+                                                                                        
+
+
+               图2 拆解了为什么接口用 update（merge）而 OSPF 1 用 replace、C9800 唯一
+               可用的 Cisco 原生 YANG 路径（含 point-to-point 字段），以及任务2“注释即
+               删、取消注释即恢复”的演示逻辑。
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/21/                         8/14
+2026/12/21   晚上删10:13取消注释即恢复                                      的演示逻辑                                 年 月 日 · 作业详情
+                                                                                                 2026 12 21
+
+
+
+
+                 H21 · 解题思路：接口 update（merge）vs OSPF 1 replace 与注释撤回验证
+                 不改一行 Python 代码，只需注释/取消注释 C9800-2 的 10.2.2.0/24 重跑脚本，再看设备 CLI 对照
+
+
+                   ① 接口走 gNMI update（merge，保留 Gi1）                               安全合并            ② OSPF 进程 1 走 gNMI replace（声明式 IaC）                                注释即删
+
+
+
+                           Cisco-IOS-XE-native:native/interface                                           整棵子树按 YAML 覆盖，无须写 no network
+
+                    # 环回口设 point-to-point     ，使对端学到 /24                                           # 锁定 Cisco   原⽣路径（OpenConfig 在 C9800 不可⽤）
+                    .../interface/GigabitEthernet[name=2]                                          .../router/Cisco-IOS-XE-ospf:router-ospf/
+                      switchport: false + ip 172.16.12.x/24 + p2p                                      ospf/process-id[id=1]
+                    .../interface/Loopback[name=0|1|2]                                             {"id": 1, "router-id": "2.2.2.2",
+                      ip 1.1.1.1 / 10.1.1.1 / 10.1.2.1 (/24) + p2p                                  "network": [{"ip":"172.16.12.0","wildcard":"0.0.0.255",...}]}
+
+                   原因：若对整棵 interface 做 replace，会误删管理口 Gi1 导致断网。                                   效果：YAML 注释掉哪条网段，重跑脚本后设备自动撤回哪条。
+
+
+
+
+                   ③ 完整实验与前后对照截图节奏（始终运行同一份 day03_01_gnmi_apply_ospf.py）
+
+                     第 1 步 · 全量应用双机 YAML                              第 2 步 · 注释 10.2.2.0 重跑                                   第 3 步 · 取消注释再重跑
+
+                     • 两台各新建 4 个业务接口（Gi2 + Lo0/1/2）                   • 在 device_ospf.yaml 注释 C9800-2 的 3 行：                   •   去掉 device_ospf.yaml 中 3 ⾏ # 注释
+                     • 原管理口 Gi1 保持不变，建立 FULL 邻接                         # - ip: 10.2.2.0 / wildcard / area: 0                  • 再次运行同一份未修改的 Python 脚本
+
+                     • C9800-1 学到：2.2.2.0 / 10.2.1-2.0 (/24)          · C9800-2 show run：10.2.2.0 消失（剩 3 条）                    · C9800-2 show run：恢复完整 4 条宣告
+
+                     • C9800-2 学到：1.1.1.0 / 10.1.1-2.0 (/24)          · C9800-1 路由表：同步撤回 10.2.2.0/24                           · C9800-1 路由表：重新学回 10.2.2.0/24
+
+
+
+
+                     接口 update(merge)             OSPF replace 自动撤回   取消注释自动恢复                                                                 H21 · 双 C9800 声明式配置与 IaC 注释对照图
+
+
+
+
+                图2 · 解题思路：双机接口 update（merge）与 OSPF 1 replace 的分工及注释验证流程
+
+
+                指定技术                    共用第四部分 Python 环境
+              （04_network_observability/.venv/bin/python）；pygnmi（gNMIclient + TLS 根证
+              书 /QYT_NGINX/cfssl/ca.cer + json_ietf 编码）；PyYAML。
+
+
+                要求            必须严格区分接口 update 与 OSPF replace 两种语义，使用下表实测有效
+              的 Cisco 原生 YANG 路径（代码里不得手写 no network 删除逻辑）：
+
+
+                 配置部分                                                 gNMI 语义                                                      Cisco 原生 YANG 路径与关
+
+
+                 业务接口与环回口                                             update（merge）                                                rfc7951:/Cisco-IOS-
+                                                                                                                                   XE-
+                                                                                                                                   native:native/interfa
+                                                                                                                                   ce/GigabitEthernet[na
+                                                                                                                                   me=2] 与
+                                                                                                                                   .../Loopback[name=0|1
+                                                                                                                                   |2]；Gi2 带
+                                                                                                                                   switchport: False 切
+                                                                                                                                   三层口，接口均设 OSPF
+                                                                                                                                   point-to-point 保留完
+                                                                                                                                   整 /24，且不会误删管
+                                                                                                                                   理口 Gi1
+
+                 OSPF 进程 1                                            replace（整棵替换）                                                rfc7951:/Cisco-IOS-
+                                                                                                                                   XE-
+                                                                                                                                   native:native/router/
+                                                                                                                                   Cisco-IOS-XE-
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/21/                                                                                                            9/14
+2026/12/21   晚上10:13                                                          年 月 日 · 作业详情
+                                                                        2026 12 21
+
+                                                                                      ospf:router-
+                                                                                      ospf/ospf/process-
+                                                                                      id[id=1]（OpenConfig
+                                                                                      OSPF 路径在 C9800 上
+                                                                                      会报 Invalid path）
+
+                                                                                                             
+
+
+
+                提示        新启 C9800 开启 gnxi secure-server 后，若首次连接返回 Temporarily
+               unavailable，等约 20–30 秒待 gnmib 就绪后重跑即可。另注意：gNMI Set 是单台设
+               备内的原子操作，脚本按顺序逐台下发（先 C9800-1、再 C9800-2），双机之间并非跨
+               设备分布式原子事务，如第二台失败需单独重跑修复。
+
+
+
+                   必交内容
+                   本任务重点验收下发脚本与以下两项设备现象截图，逐项对应。
+
+                       代码      你编写的 gNMI 下发脚本完整内容（文件名自定）。
+
+                       结果1 · 双机全量下发与接口截图                        脚本运行输出，以及两台 C9800 的 show
+                    ip interface brief 截图：管理口 Gi1（192.168.98.1 / .2）完好，Gi2
+                    （172.16.12.1 / .2）与 Loopback0/1/2 全部 up/up。
+
+                       结果2 · 双机 OSPF 配置、邻接与互学路由截图                              两台 C9800 分别执行 show
+                    run | sec router ospf、show ip ospf neighbor 与 show ip route
+                    ospf：双方建立 FULL 邻接，C9800-1 学到 2.2.2.0/24、10.2.1.0/24、
+                    10.2.2.0/24，C9800-2 学到 1.1.1.0/24、10.1.1.0/24、10.1.2.0/24。
+
+
+
+                预期输出           先在课程 Linux 运行你编写的下发脚本（以下以参考名
+                day03_01_gnmi_apply_ospf.py 为例，对应结果1的脚本输出），等待约 15 秒 OSPF
+
+               收敛后再登录两台 C9800 分别执行三条 show 命令（对应结果1的接口截图与结果
+               2）。
+
+                            课程 Linux · 作业目录执行（以参考文件名 day03_01_gnmi_apply_ospf.…                       Shell
+
+
+                   python day03_01_gnmi_apply_ospf.py
+
+
+
+                            day03_01_gnmi_apply_ospf.py · 预期脚本输出
+
+
+                   [C9800-1 192.168.98.1] gNMI 下发完成：ops=['REPLACE', 'UPDATE', 'UPDATE',
+                   [C9800-1] Get 读回 OSPF 进程 1：router-id=1.1.1.1 宣告网段数=4
+                   Network                  Wildcard                   Area
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/21/                                              10/14
+2026/12/21   晚上10:13                                                          年 月 日 · 作业详情
+                                                                           2026 12 21
+
+                   1.1.1.0                  0.0.0.255                  0
+                   10.1.1.0                 0.0.0.255                  0
+                   10.1.2.0                 0.0.0.255                  0
+                   172.16.12.0              0.0.0.255                  0
+
+
+                   [C9800-2 192.168.98.2] gNMI 下发完成：ops=['REPLACE', 'UPDATE', 'UPDATE',
+                   [C9800-2] Get 读回 OSPF 进程 1：router-id=2.2.2.2 宣告网段数=4
+                   Network                  Wildcard                   Area
+                   2.2.2.0                  0.0.0.255                  0
+                   10.2.1.0                 0.0.0.255                  0
+                   10.2.2.0                 0.0.0.255                  0
+                   172.16.12.0              0.0.0.255                  0
+
+                                                                                                          
+
+
+
+                           C9800-1# show ip interface brief · 预期接口状态（C9800-2 对称，对应结果1）
+
+
+                   Interface                       IP-Address               OK? Method Status               Pr
+                   GigabitEthernet1                192.168.98.1             YES manual up                   up
+                   GigabitEthernet2                172.16.12.1              YES other   up                  up
+                   Loopback0                       1.1.1.1                  YES other   up                  up
+                   Loopback1                       10.1.1.1                 YES other   up                  up
+                   Loopback2                       10.1.2.1                 YES other   up                  up
+
+                                                                                                          
+
+
+
+                           C9800-1# show ip ospf neighbor · 预期邻接状态（C9800-2 对称，对应结果2）
+
+
+                   Neighbor ID           Pri      State                    Dead Time    Address       Interfac
+                   2.2.2.2                  0     FULL/ -                  00:00:39     172.16.12.2   GigabitE
+
+                                                                                                          
+
+
+
+                           C9800-1# show ip route ospf · 预期学到的对端 OSPF 路由（C9800-2 对称，对…
+
+
+                          2.0.0.0/24 is subnetted, 1 subnets
+                   O          2.2.2.0 [110/2] via 172.16.12.2, 00:00:03, GigabitEthernet2
+                          10.0.0.0/8 is variably subnetted, 6 subnets, 2 masks
+                   O          10.2.1.0/24 [110/2] via 172.16.12.2, 00:00:03, GigabitEthernet2
+                   O          10.2.2.0/24 [110/2] via 172.16.12.2, 00:00:03, GigabitEthernet2
+
+
+
+
+                   任务2 · 注释与取消注释 OSPF 网段并截图对照（注释前
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/21/                                             11/14
+2026/12/21   晚上10:13                2026年12月21日 · 作业详情
+                  任务2 · 注释与取消注释 OSPF 网段并截图对照（注释前
+                  vs 注释后）
+
+
+                  主要任务
+
+                  不修改任何 Python 代码，也不需要写额外验收脚本；只编辑你的 YAML 数据文
+                  件（参考名 device_ospf.yaml ），先对照下方“注释前 vs 注释后”把 C9800-2
+                  下的 10.2.2.0 三行用 # 注释掉并重跑任务1的同一份下发脚本，分别截图对照
+                  注释前/注释后的数据文件以及注释前/注释后的设备配置与路由；再取消注释重
+                  跑脚本，截图确认重新恢复。
+
+
+
+                文件安排           本题无新增脚本，直接编辑任务1的 YAML 文件并重复运行任务1编写的
+              同一份下发脚本。
+
+
+                给定输入           下面对照展示 device_ospf.yaml 中 C9800-2 的 ospf 片段（其余接口
+              与 C9800-1 部分保持不变）：
+
+                           注释前 · device_ospf.yaml 中 C9800-2 的原样（4 条网段全部生效）       yaml
+
+
+                       ospf:
+                          process_id: 1
+                          router_id: 2.2.2.2
+                          networks:
+                             - ip: 172.16.12.0
+                                wildcard: 0.0.0.255
+                                area: 0
+                             - ip: 2.2.2.0
+                                wildcard: 0.0.0.255
+                                area: 0
+                             - ip: 10.2.1.0
+                                wildcard: 0.0.0.255
+                                area: 0
+                             - ip: 10.2.2.0
+                                wildcard: 0.0.0.255
+                                area: 0
+
+
+
+                           注释后 · device_ospf.yaml 中 C9800-2（已用 # 注释掉 10.2.2.0）   yaml
+
+
+                       ospf:
+                          process_id: 1
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/21/                    12/14
+2026/12/21   晚上10:13                                                      年 月 日 · 作业详情
+                                                                       2026 12 21
+                          router_id: 2.2.2.2
+                          networks:
+                             - ip: 172.16.12.0
+                                 wildcard: 0.0.0.255
+                                 area: 0
+                             - ip: 2.2.2.0
+                                 wildcard: 0.0.0.255
+                                 area: 0
+                             - ip: 10.2.1.0
+                                 wildcard: 0.0.0.255
+                                 area: 0
+                             # - ip: 10.2.2.0
+                             #     wildcard: 0.0.0.255
+                             #     area: 0
+
+
+
+                指定技术             YAML 注释（#）配合 gNMI replace 整棵替换；设备 CLI show run |
+               sec router ospf 与 show ip route ospf 直接目视验收。
+
+
+                要求        两次变更必须使用同一份未修改的 Python 脚本直接重跑，以此验证基础架
+               构即代码（IaC）的核心价值——注释掉谁，本端 router ospf 1 和对端路由表都会自
+               动撤回谁；取消注释，本端配置与对端路由都会自动恢复。
+
+
+                提示        注释 C9800-2 的 10.2.2.0 时，请把该条目对应的三行（- ip: 10.2.2.0、
+               wildcard: 0.0.0.255、area: 0）一起加上 #，避免破坏 YAML 缩进语法。
+
+
+
+                  必交内容
+                  本题作业中必须附上以下前后对照截图，逐项对应。
+
+                       结果1 · 数据文件注释前 vs 注释后截图                          分别截图展示 device_ospf.yaml
+                   未注释前（10.2.2.0 生效）与用 # 注释掉 10.2.2.0 后的文件内容。
+
+                       结果2 · 注释前 vs 注释后的设备配置与路由截图                             分别在注释前和注释后（重
+                   跑脚本后），在 C9800-2 执行 show run | sec router ospf 与在
+                   C9800-1 执行 show ip route ospf 截图对照：清晰看到注释前有完整 4
+                   条宣告且对端学到 10.2.2.0/24；注释后 C9800-2 的 10.2.2.0 消失（仅
+                   剩 3 条）且 C9800-1 同步撤回 10.2.2.0/24。
+
+                       结果3 · 取消注释恢复后截图                     去掉 # 注释并再次重跑同一份脚本，截图确
+                   认 C9800-2 恢复全部 4 条宣告且 C9800-1 重新学到 10.2.2.0/24。
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/21/                             13/14
+2026/12/21   晚上10:13                                                      年 月 日 · 作业详情
+                                                                       2026 12 21
+
+
+                预期输出           分别在“注释前”“注释后”“取消注释恢复后”登录两台设备执行对应 show
+               命令，逐项对应结果2与结果3。
+
+                           注释前 · C9800-2# show run | sec router ospf（完整 4 条配置）
+
+
+                  router ospf 1
+                   router-id 2.2.2.2
+                   network 2.2.2.0 0.0.0.255 area 0
+                   network 10.2.1.0 0.0.0.255 area 0
+                   network 10.2.2.0 0.0.0.255 area 0
+                   network 172.16.12.0 0.0.0.255 area 0
+
+
+
+                           注释前 · C9800-1# show ip route ospf（对端学到 10.2.2.0/24）
+
+
+                          2.0.0.0/24 is subnetted, 1 subnets
+                  O           2.2.2.0 [110/2] via 172.16.12.2, 00:00:03, GigabitEthernet2
+                          10.0.0.0/8 is variably subnetted, 6 subnets, 2 masks
+                  O           10.2.1.0/24 [110/2] via 172.16.12.2, 00:00:03, GigabitEthernet2   
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/21/                                14/14
+

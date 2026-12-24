@@ -1,0 +1,84 @@
+common:
+  port: 9339
+  username: admin
+  password: 填写你的设备密码
+  ca_cert: /QYT_NGINX/cfssl/ca.cer
+
+# 两台 C9800 初始只有管理口 Gi1（192.168.98.1 / 192.168.98.2）与 gNMI 证书
+# interfaces 走 gNMI update（merge），保留管理口 Gi1；ospf 走 gNMI replace（注释即删）
+devices:
+  - name: C9800-1
+    host: 192.168.98.1
+    interfaces:
+      gigabit_ethernet:
+        - name: "2"
+          description: LINK-TO-C9800-2
+          ip: 172.16.12.1
+          mask: 255.255.255.0
+      loopback:
+        - name: 0
+          description: ROUTER-ID
+          ip: 1.1.1.1
+          mask: 255.255.255.0
+        - name: 1
+          description: LAN-1-1
+          ip: 10.1.1.1
+          mask: 255.255.255.0
+        - name: 2
+          description: LAN-1-2
+          ip: 10.1.2.1
+          mask: 255.255.255.0
+    ospf:
+      process_id: 1
+      router_id: 1.1.1.1
+      networks:
+        - ip: 172.16.12.0
+          wildcard: 0.0.0.255
+          area: 0
+        - ip: 1.1.1.0
+          wildcard: 0.0.0.255
+          area: 0
+        - ip: 10.1.1.0
+          wildcard: 0.0.0.255
+          area: 0
+        - ip: 10.1.2.0
+          wildcard: 0.0.0.255
+          area: 0
+
+  - name: C9800-2
+    host: 192.168.98.2
+    interfaces:
+      gigabit_ethernet:
+        - name: "2"
+          description: LINK-TO-C9800-1
+          ip: 172.16.12.2
+          mask: 255.255.255.0
+      loopback:
+        - name: 0
+          description: ROUTER-ID
+          ip: 2.2.2.2
+          mask: 255.255.255.0
+        - name: 1
+          description: LAN-2-1
+          ip: 10.2.1.1
+          mask: 255.255.255.0
+        - name: 2
+          description: LAN-2-2
+          ip: 10.2.2.1
+          mask: 255.255.255.0
+    ospf:
+      process_id: 1
+      router_id: 2.2.2.2
+      networks:
+        - ip: 172.16.12.0
+          wildcard: 0.0.0.255
+          area: 0
+        - ip: 2.2.2.0
+          wildcard: 0.0.0.255
+          area: 0
+        - ip: 10.2.1.0
+          wildcard: 0.0.0.255
+          area: 0
+        - ip: 10.2.2.0
+          wildcard: 0.0.0.255
+          area: 0
