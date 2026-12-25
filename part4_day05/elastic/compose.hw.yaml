@@ -1,0 +1,17 @@
+# PART4 第5天：课程 compose.yaml 的 Fleet 令牌写死为教师主机的值，在本机无效。
+# enroll.sh 会在本机生成新令牌写入 .runtime.env；本覆盖文件让 fleet / agent 改用这些令牌。
+# 用法（在 lesson15_log_analysis/lab/telemetry 目录）：
+#   COMPOSE_FILE=compose.yaml:$HOME/ai-coding-day01/part4_day05/elastic/compose.hw.yaml bash elastic/enroll.sh
+services:
+  fleet:
+    environment:
+      FLEET_SERVER_SERVICE_TOKEN: ${FLEET_TOKEN}
+  agent:
+    environment:
+      FLEET_ENROLLMENT_TOKEN: ${ENROLL_TOKEN}
+  agent-tcp:
+    environment:
+      FLEET_ENROLLMENT_TOKEN: ${ENROLL_TCP_TOKEN}
+  agent-tls:
+    environment:
+      FLEET_ENROLLMENT_TOKEN: ${ENROLL_TLS_TOKEN}

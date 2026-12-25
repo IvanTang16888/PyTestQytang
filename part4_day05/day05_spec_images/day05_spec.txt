@@ -1,0 +1,548 @@
+2026/12/23   上午9:22                                                       年 月 日 · 作业详情
+                                                                       2026 12 23
+
+
+                      本期课程          课程日历                                                    中文
+
+
+
+
+        返回月历
+
+
+
+
+               作业详情
+
+
+
+         2026年12月23日 · 网络观测排障 第5天
+         已有 0 位学员提交，其中 0 份获得 A / A-。
+
+
+
+
+                  提交作业
+
+             仅支持 DOCX，单个文件最大 20 MB。
+             请尽量压缩文档中的图片，减少文件大小，并确保截图文字清晰后再上传。
+
+
+
+                选择文件       尚未选择文件                                                        提交作业
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/23/                             1/11
+2026/12/23   上午9:22                                                       年 月 日 · 作业详情
+                                                                       2026 12 23
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/23/                     2/11
+2026/12/23   上午9:22                                                                                   2026 12 23年 月 日 · 作业详情
+                                                                                                                                                                                            
+
+         网络观测、测试与故障分析第5天作业
+
+
+               本次作业目标
+
+               双机运行 OSPF 1 并将 RFC 5424 Syslog 与 SSH/配置审计接入 Elastic；在
+               R2 制造一次 OSPF 邻居掉线与恢复，按五步在 Kibana 和 R2 本机审计中完
+               整还原“谁、从哪台主机、敲了哪条命令致障及何时恢复”。本天以设备日志/
+               审计配置与 Kibana 跨设备溯源为主，无需强行编写业务脚本（可选触发/查
+               询脚本仅作辅助）。
+
+
+
+              H23 · 实验拓扑：跨设备 OSPF 告警上报与 SSH 配置审计采集链路
+              R1 与 R2 均经 RFC 5424 TCP/514 上报至 10.1.1.212；Kibana 入口 https://196.21.5.228:5601
+
+
+               第 15 课 Elastic 9.2 日志分析平台（宿主机 Docker Compose）
+                                                                                                                        运维管理机 · 课程 Linux（10.1.1.254）                      SSH 来源 IP
+
+                  Fleet TCP 采集器                  Elasticsearch 9.2                   Kibana 9.2
+                                                                                                                                                  ：
+                                                                                                                         • 账号：admin | 来源 IP 10.1.1.254
+                  10.1.1.212 : 514/TCP           127.0.0.1 : 9200                    196.21.5.228 : 5601
+                                                                                                                         · 会话 A（致障）：R2 passive-interface Gi3
+                  RFC 5424 cisco_ios             logs-cisco_ios.log-lesson15         HTTPS · elastic/********
+                                                                                                                         · 会话 B（恢复）：R2 no passive-interface Gi3
+
+
+
+                                                                     RFC 5424 TCP/514 -> 10.1.1.212                                               两次独立 SSH :22
+
+
+
+               R1 · C8Kv1（告警发现点）                             RID 1.1.1.1                                                R2 · C8Kv2（变更与审计落点）                               RID 2.2.2.2
+
+
+
+                  Gi1 管理口 · 10.1.1.1/24                                                                                   Gi1 管理口 · 10.1.1.2/24
+                  Lo0 · 1.1.1.1/24                                                                                        Lo0 · 2.2.2.2/24
+
+
+                                                                             Gi3      OSPF 1 互联                   Gi3
+                  R1 上报日志（步骤 1 & 步骤 5）                                                                                   R2 日志与审计（步骤 2 / 3 / 4）
+                               ：             （
+                  • Gi3 (p2p) 172.16.12.1/24 OSPF 1 ）                                 172.16.12.0/24
+                                                                                      Gi3 <-> Gi3
+                                                                                                                                  ：               （保持 up/up）
+                                                                                                                          • Gi3 (p2p) 172.16.12.2/24
+                  · 掉线：ADJCHG Nbr 2.2.2.2 FULL -> DOWN                                                                         ：
+                                                                                                                          • Syslog SSH2_USERAUTH / CFGLOG_LOGGEDCMD
+                  · 恢复：ADJCHG Nbr 2.2.2.2 LOADING -> FULL                                                                 • 本机复核：show archive log config all
+
+
+
+
+                   RFC 5424 TCP Syslog      管理机 SSH 变更               OSPF 1 邻接链路                                                             H23 · Elasticsearch 9200 / Kibana HTTPS 5601
+
+
+
+
+                                         图1 · 实验拓扑：双机 OSPF 1、TCP Syslog 上报与 SSH 变更链路
+
+
+         文件命名说明 下文文件名仅供参考，可以自定；改名后，导入、路径及配置中的引用须保持一
+         致。五步排查结果在同一份作业中按 1–5 依次编号即可。
+
+
+
+
+                     任务1 · 搭建双机 OSPF 与日志审计环境并制造故障与恢复
+
+
+                       主要任务
+                       拉起双机拓扑和第 15 课 Elastic 日志栈，把下方两段配置分别刷到 C8Kv1
+                       （R1）和 C8Kv2（R2），确认 OSPF 1 邻居达到 FULL；然后通过两次独立 SSH
+                       会话登录 R2（手工 SSH 或选写自动触发脚本均可），第一次把 Gi3 设为被动
+                       接口并退出（等 R1 约 40 秒超时掉线），第二次取消被动接口让 R1 恢复
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/23/                                                                                                                            3/11
+2026/12/23   上午9:22                                                       年 月 日 · 作业详情
+                                                                       2026 12 23
+
+                   FULL。
+
+
+
+                文件安排           路由器基线配置直接复制下方配置框刷入设备即可；故障触发与恢复可
+               用两次手工 SSH 完成，也可选写脚本自动执行（参考名
+                day05_01_trigger_fault.py ，文件名自定）。
+
+
+                实验准备           在学员代码仓库根目录执行下方两条命令，拉起两台 C8Kv 和第 15 课
+               Elastic 日志栈。首次建立日志库时，先按第 15 课运行 12–36完成 Fleet TCP 采集
+               器注册和 Cisco IOS 集成；登录 Kibana（https://196.21.5.228:5601，账号
+               elastic / ********）进入 Fleet → Agents，看到 collector-tcp（监听
+               10.1.1.212:514/TCP）状态为 Healthy，且 Discover 中存在数据视图 logs-
+               cisco_ios.log-lesson15 即表示就绪。
+
+                           课程 Linux（学员代码仓库根目录） · 1. 启动双机拓扑与第 15 课 Elas…                  Shell
+
+
+                   (cd 01_python_basics/lesson02_containerlab/two-c8kv && TWO_C8KV_ASA_BRIDGE
+                   docker compose -f 04_network_observability/lesson15_log_analysis/lab/telem
+
+                                                                                                
+
+
+               2. 在两台路由器上刷入以下基线配置（进入 configure terminal 后直接粘
+               贴）：
+
+                           C8Kv1 (R1) · 刷入 OSPF 1 与 RFC 5424 TCP Syslog 配置                text
+
+
+                   service timestamps debug datetime msec
+                   service timestamps log datetime msec
+                   clock timezone GMT 8 0
+                   !
+                   interface Loopback0
+                      ip address 1.1.1.1 255.255.255.0
+                      ip ospf network point-to-point
+                   exit
+                   !
+                   interface GigabitEthernet3
+                      ip address 172.16.12.1 255.255.255.0
+                      ip ospf network point-to-point
+                      no shutdown
+                   exit
+                   !
+                   router ospf 1
+                      router-id 1.1.1.1
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/23/                                 4/11
+2026/12/23   上午9:22    oute     d   . . .                                 年 月 日 · 作业详情
+                                                                       2026 12 23
+
+
+                      log-adjacency-changes detail
+                      network 1.1.1.0 0.0.0.255 area 0
+                      network 172.16.12.0 0.0.0.255 area 0
+                 exit
+                 !
+                 logging origin-id hostname
+                 logging trap informational
+                 logging trap syslog-format rfc5424
+                 logging host 10.1.1.212 vrf clab-mgmt transport tcp port 514
+
+
+
+                              C8Kv2 (R2) · 刷入 OSPF 1、RFC 5424 TCP Syslog 与 SSH/配置审计配置    text
+
+
+                 service timestamps debug datetime msec
+                 service timestamps log datetime msec
+                 clock timezone GMT 8 0
+                 !
+                 interface Loopback0
+                      ip address 2.2.2.2 255.255.255.0
+                      ip ospf network point-to-point
+                 exit
+                 !
+                 interface GigabitEthernet3
+                      ip address 172.16.12.2 255.255.255.0
+                      ip ospf network point-to-point
+                      no shutdown
+                 exit
+                 !
+                 router ospf 1
+                      router-id 2.2.2.2
+                      log-adjacency-changes detail
+                      network 2.2.2.0 0.0.0.255 area 0
+                      network 172.16.12.0 0.0.0.255 area 0
+                 exit
+                 !
+                 logging origin-id hostname
+                 logging trap informational
+                 logging trap syslog-format rfc5424
+                 logging discriminator f2 msg-body drops CPU Utilization
+                 logging host 10.1.1.212 vrf clab-mgmt transport tcp port 514 discriminator
+                 login on-success log
+                 ip ssh logging events
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/23/                            5/11
+2026/12/23   上午9:22ip    ssh logging events
+                                                                          年 月 日 · 作业详情
+                                                                       2026 12 23
+
+
+                    !
+                    archive
+                    log config
+                        hidekeys
+                        logging enable
+                        notify syslog contenttype plaintext
+                    exit
+
+                                                                                               
+
+
+               3. 确认双机 OSPF 邻居达到 FULL 后，分两次独立 SSH 登录 C8Kv2 制造故障并
+               恢复（保持 Gi3 物理 up，不要 shutdown）：
+
+                            C8Kv2 (R2) · 第一次独立 SSH 登录（致障后立即退出）                           text
+
+
+                    configure terminal
+                    router ospf 1
+                        passive-interface GigabitEthernet3
+                    end
+                    exit
+
+
+               退出后等待约 40 秒，先在 C8Kv1 看到邻居 2.2.2.2 Down 事件（或 show ip
+               ospf neighbor 已无 2.2.2.2），再另起第二次独立 SSH 登录 C8Kv2 恢复：
+
+                            C8Kv2 (R2) · 第二次独立 SSH 登录（恢复并退出）                             text
+
+
+                    configure terminal
+                    router ospf 1
+                        no passive-interface GigabitEthernet3
+                    end
+                    exit
+
+
+
+                 指定技术          Cisco IOS XE OSPF 1、RFC 5424 TCP Syslog、SSH 登录事件与
+               archive log config 配置审计；Elastic 9.2 / Kibana 9.2；Netmiko（可选脚本）。
+
+
+                 要求        ① 必须分两次独立 SSH 会话执行致障和恢复，确保在日志和本机审计中留
+               下清晰的两个会话边界；② 保持 Gi3 物理和协议 up/up，只能通过 passive-
+               interface 制造邻接掉线，不得 shutdown 接口；③ 记录本次故障触发、R1 掉线与恢
+               复 FULL 的起止时间，供任务2框选查询时间窗。
+
+
+                 提示        R2 配置中已自带 logging discriminator f2，用于过滤实验虚拟机偶发的
+               CPU 刷屏告警 便于在 Kibana 中快速定位关键日志
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/23/                                6/11
+2026/12/23   上午CPU
+                9:22
+                     刷屏告警，便于在               Kibana 中快速定位关键日志。
+                                                                            年 月 日 · 作业详情
+                                                                       2026 12 23
+
+
+
+
+                  必交内容
+                  本题作业中必须附上以下记录和运行结果，逐项对应。
+
+                     代码        若手工分两次 SSH 触发，写明“本题无新增代码”并附两次 SSH
+                   操作与时间记录即可；若编写了可选触发脚本，附上完整源码（文件名自
+                   定）。
+
+                     结果1 · 故障与恢复记录截图                       展示故障前 OSPF FULL、触发后 R1 掉线、
+                   以及恢复后 R1 回到 FULL 的设备终端截图（或可选脚本输出截图）。
+
+
+
+                预期输出           下方分别给出手工两次 SSH 触发（在 C8Kv1# 执行 show ip ospf
+               neighbor      核对状态）与可选自动脚本触发两种方式的参考输出，均对应结果1。采用
+              手工触发时，第一次 SSH 设被动接口并等待约 40 秒后，在 C8Kv1# 执行 show ip
+               ospf neighbor       应返回空输出（不再包含 2.2.2.2 ；如在 SSH 会话提前执行了
+               terminal monitor ，也可实时看到                      %OSPF-5-ADJCHG    掉线日志）；第二次 SSH 取消
+              被动接口恢复后，再次执行 show ip ospf neighbor 应重新看到 2.2.2.2 回到
+               FULL ：
+
+
+                           手工触发 · C8Kv1# show ip ospf neighbor（致障等待约 40 秒后，无 2.2.2.2 …
+
+
+                  C8Kv1# show ip ospf neighbor
+                  C8Kv1#
+
+
+
+                           手工触发 · C8Kv1# show ip ospf neighbor（第二次独立 SSH 恢复后，2.2.2.2 …
+
+
+                  C8Kv1# show ip ospf neighbor
+                  Neighbor ID            Pri      State                 Dead Time   Address       Interfac
+                  2.2.2.2                   0     FULL/ -               00:00:39    172.16.12.2   GigabitE
+
+                                                                                                       
+
+
+
+                           可选脚本触发 · 参考输出（如编写了自动触发脚本）
+
+
+                  [2026-11-30T14:26:21Z] 阶段1：独立 SSH 登录 R2，在 OSPF 1 下设置 passive-i
+                  阶段2：等待 R1 报告邻居 2.2.2.2 从 FULL 掉线（约 40 秒 Dead 超时）...
+                  [2026-11-30T14:26:56Z] R1 已确认邻居 2.2.2.2 掉线。
+                  [2026-11-30T14:26:59Z] 阶段3：再次独立 SSH 登录 R2，恢复 no passive-interf
+                  阶段4：等待 R1 邻居 2.2.2.2 重新回到 FULL...
+                  [2026-11-30T14:27:01Z] 邻接已恢复 FULL：
+                  N i hb      ID         P i      St t
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/23/
+                                                                        D   d Ti    Add           I t   f    7/11
+2026/12/23   上午9:22                                                       年 月 日 · 作业详情
+                                                                       2026 12 23
+                   Neighbor ID           Pri      State                 Dead Time   Address        Interfac
+                   2.2.2.2                  0     FULL/ -               00:00:39    172.16.12.2    GigabitE
+
+                                                                                                        
+
+
+
+
+                   任务2 · 按五步证据链在 Kibana 与 R2 终端完成跨设备追
+                   查
+
+
+                   主要任务
+
+                   登录 Kibana（https://196.21.5.228:5601，账号 elastic / ********，在
+                   Discover 选择数据视图 logs-cisco_ios.log-lesson15）并结合 R2 终端，按
+                   下表 1–5 步依次完成跨设备追查；也可选写核验脚本查询 Elasticsearch
+                   （https://127.0.0.1:9200）交叉复核。每一步都必须写明实际查询语句或设备
+                   命令、覆盖关键字段的截图与串联上下步的关联字段。
+
+
+
+                文件安排           本题必交第 1–5 步的查询语句（或 R2 命令）与对应截图；Python ES
+               核验脚本为可选增强项（参考名 day05_02_query_chain.py ，文件名自定）。
+
+
+                   步骤                                 在哪里查 · 参考 KQL / 命令截图必须包含的字段与关联
+
+
+                   1 · 找到告警和对端                        Kibana Discover：              显示时间、设备
+                                                       log.syslog.hostname:         C8Kv1、邻居 Router ID
+                                                       C8Kv1* and                   （2.2.2.2）、本地接口
+                                                       cisco.ios.mnemonic:          GigabitEthernet3 和
+                                                       "ADJCHG" and message:        FULL to DOWN；注明
+                                                       "from FULL to DOWN"          2.2.2.2 对应 C8Kv2，
+                                                                                    由此转向 R2。
+
+                   2 · 找到候选 SSH 会话                    Kibana Discover（时间            显示登录与断开时间、
+                                                      窗从告警时刻向前倒推                    账号 admin、管理机来
+                                                      至少 1 分钟）：                     源 IP（10.1.1.254）与
+                                                       log.syslog.hostname:         tty；锁定掉线前约 35–
+                                                       C8Kv2* and                   40 秒的候选会话时段。
+                                                       cisco.ios.mnemonic:
+                                                       ("SSH2_USERAUTH" or
+                                                       "SSH2_CLOSE")
+
+
+                   3 · 查该会话修改了什                       Kibana Discover（限定            标出 router ospf 1、
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/23/                                          8/11
+2026/12/23   上午9:22                                                                                           年 月 日 · 作业详情
+                                                                                                          2026 12 23
+
+                   么                                                            第 2 步时间窗，按时间                                            passive-interface
+                                                                                升序）：                                                    GigabitEthernet3、账
+                                                                                log.syslog.hostname:                                    号 admin、来源 IP、
+                                                                                C8Kv2* and                                              vty 与时间；区分致障
+                                                                                cisco.ios.mnemonic:                                     命令与带 no 的恢复命
+                                                                                ("CFGLOG_LOGGEDCMD" or                                  令。
+                                                                                "CONFIG_I")
+
+
+                   4 · 用设备审计确认归                                                 R2（C8Kv2）终端执行：                                          截到同一 sess、
+                   属                                                            show archive log                                        admin@vty 下的 router
+                                                                                config all                                              ospf 1 与 passive-
+                                                                                                                                        interface
+                                                                                                                                        GigabitEthernet3，说
+                                                                                                                                        明与第 2、3 步的对应
+                                                                                                                                        关系。
+
+                   5 · 确认同一邻居恢复                                                 Kibana Discover（恢复                                      显示设备、时间、同一
+                                                                                时间窗）：                                                   邻居 2.2.2.2、接口
+                                                                                log.syslog.hostname:                                    GigabitEthernet3 和
+                                                                                C8Kv1* and                                              to FULL；末尾用一句话
+                                                                                cisco.ios.mnemonic:                                     总结“来源 IP + 账号 +
+                                                                                "ADJCHG" and message:                                   被改设备 + 致障命令 +
+                                                                                "2.2.2.2" and message:                                  恢复时间”。
+                                                                                "to FULL"
+
+                                                                                                                                                                             
+
+
+               图2 按时间轴对比了故障发生的真实顺序与排错倒推顺序（重点标出 OSPF 40 秒
+               Dead Timer 造成的告警滞后），并用箭头串起 1–5 步每一步的查询条件与关联
+               线索。
+
+
+                   H23 · 解题思路：五步跨设备追查链路与 OSPF 40 秒时间差
+                   为何第2步时间窗须往前倒推至少 1 分钟？操作者退出 SSH 约 35–40 秒后，R1 才因 Dead Timer 超时报掉线
+
+
+                    关键排错直觉 · 故障真实时间轴 vs 排查倒推顺序（注意设备 GMT+8 与 ES UTC 时差 8 小时）
+
+                         T + 0s · R2：admin SSH 登录                                T + 35~40s · R1：ADJCHG FULL -> DOWN                         T + 40s · R2 恢复 -> R1 回到 FULL
+
+
+
+                          敲 passive-interface Gi3 后退出                                 OSPF 40 秒 Dead Timer 超时告警                              第2次 SSH 取消 passive 后数秒收敛
+
+
+
+
+                    步骤 1 · R1 掉线                        步骤 2 · R2 会话                  步骤 3 · R2 命令                     步骤 4 · R2 审计                   步骤 5 · R1 恢复
+
+
+                          Kibana (C8Kv1)                       Kibana (C8Kv2)                Kibana (C8Kv2)                     C8Kv2# 终端                    Kibana (C8Kv1)
+
+
+                    查 ADJCHG                            告警前倒推 1 分钟                    限定步骤2 时间窗                        show archive                   查同一 Nbr 2.2.2.2
+
+                    FULL -> DOWN                        查 SSH2_USERAUTH               CFGLOG_LOGGEDCMD                 log config all                 同一接口 Gi3
+
+                    提取 Nbr 2.2.2.2                      与 SSH2_CLOSE                  与 CONFIG_I                       核对同一 sess                      查 ADJCHG
+                    与接口 Gi3                             提取 admin / tty                找到 router ospf 1                 与 admin@vty0                   LOADING -> FULL
+
+                    → 定位对端 R2                           与源 IP 10.1.1.254              passive-interface                本机审计互证                         → 确认故障闭环
+
+
+
+
+                        怎么算做对？
+                        必交重点：第 1–5 步实际使用的 Kibana KQL（或 R2 命令）+ 对应截图 + 每步关联字段说明（核验脚本为可选项）；
+                        末尾用一句话串出五要素：【来源管理机 IP】+【操作账号】+【被改设备】+【致障命令】+【R1 恢复 FULL 时间】。
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/23/                                                                                                              9/11
+2026/12/23   上午9:22   末尾用   话串   要    【来源管 机      】 【操作账 】 【被改设备】 【致障命令】 【   恢复
+                                                                                年 月 日 · 作业详情
+                                                                             2026 12
+                                                                                  间】
+                                                                                     23
+
+
+                      R1 告警与恢复       R2 会话与命令溯源       设备本机审计互证                                        H23 · 五步跨设备故障溯源图
+
+
+
+
+                                     图2 · 解题思路：五步跨设备溯源证据链与 40 秒时差提示
+
+
+                指定技术             Kibana Discover KQL / Dev Tools（数据视图 logs-cisco_ios.log-
+               lesson15）；R2 本机 show archive log config all；Python requests（可选）。
+
+
+                要求          验收核心看两点：① 能否由 R1 的邻居 Router ID（2.2.2.2）正确转到 R2
+               （C8Kv2）；② 能否通过 R2 的 SSH 会话、配置日志与本机审计闭环确认真实操作账
+               号。每一步提交的语句必须能直接复现截图中的记录；不需要制作网页或调用 AI 总
+               结。
+
+
+                提示          注意三处高频排错坑：① KQL 通配符不能加双引号：C8Kv 上报的 hostname
+               常带域名后缀（如 C8Kv1.example.com），前缀匹配务必写成不带引号的
+                log.syslog.hostname: C8Kv1* ，把星号放进双引号里会导致查到 0 条；② 40 秒时间
+               差：OSPF 默认 Dead Timer 为 40 秒，R1 掉线时刻比操作者在 R2 敲命令晚约 35–40
+               秒，第 2 步时间窗务必向前多框至少 1 分钟；③ 时区换算：设备配的是北京时间
+               （GMT+8），Elasticsearch 存储的 @timestamp 使用 UTC（末尾带 Z，比北京时间晚
+               8 小时）；Kibana 网页右上角按浏览器本地时间框选最近 15 分钟即可，直接查 ES
+               API 时用 UTC。
+
+
+
+                  必交内容
+                  本题作业中必须附上以下查询语句和运行结果，逐项对应。
+
+                      代码         第 1–5 步实际使用的 Kibana KQL（或 Dev Tools 查询语句）与
+                      R2 命令；若编写了可选核验脚本，一并附上完整源码（文件名自定）。
+
+                      结果1 · 五步查询与截图（编号 1–5）                              按 1–5 编号依次附上 4 张 Kibana
+                      截图（步骤 1、2、3、5，完整保留顶部 KQL 过滤栏、时间窗、
+                      hostname、mnemonic 与 message 原文）和 1 张 R2 终端截图（步骤 4，
+                      保留提示符、命令与 sess / admin@vty 输出），每图下方写一句关联字
+                      段说明，末尾给出完整五要素总结。
+
+
+
+                预期输出             下方将 4 步 Kibana Discover 查询结果与第 4 步 R2 终端审计输出分
+               开展示（对应结果1的 1–5 步；时间戳随本次实验变化）：
+
+                            步骤 1 · Kibana Discover（C8Kv1 掉线告警 ADJCHG）
+
+
+                 @timestamp(UTC): 2026-11-30T14:26:55.034Z                         |   mnemonic: ADJCHG
+                 message: Process 1                 Nbr 2 2 2 2 on GigabitEthernet3 from FULL to DOWN                Nei
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/23/                                                       10/11
+2026/12/23   上午9:22                                                       年 月 日 · 作业详情
+                                                                       2026 12 23
+                   message: Process 1, Nbr 2.2.2.2 on GigabitEthernet3 from FULL to DOWN, Nei
+                   -> 关联线索：Nbr=2.2.2.2 对应拓扑设备 C8Kv2，本地接口=GigabitEthernet3
+
+                                                                                                          
+
+
+
+                           步骤 2 · Kibana Discover（C8Kv2 候选 SSH 会话 SSH2_USERAUTH / SSH2_CLOSE）
+
+
+                   @timestamp(UTC): 2026-11-30T14:26:21.556Z                 |   mnemonic: SSH2_USERAUTH       
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/23/                                               11/11
+
