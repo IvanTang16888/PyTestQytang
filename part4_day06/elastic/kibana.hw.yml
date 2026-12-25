@@ -1,0 +1,50 @@
+# PART4 第6天：第 16 课 manual/kibana-classroom.yml 的本机版本。
+# 与课程原文件的差异：
+#   1. ca_trusted_fingerprint 改为本机自签 CA 的指纹（由环境变量 CA_FINGERPRINT 提供）。
+#   2. 课程用教师主机上的 kibana.keystore 提供加密密钥，本机没有；改由环境变量
+#      KBN_ENC_KEY / KBN_RPT_KEY / KBN_SEC_KEY 提供（Fleet 需要 encryptedSavedObjects 密钥）。
+#   3. kibana_system 密码改读环境变量 KIBANA_SYSTEM_PASSWORD，不写明文。
+# 所有变量值保存在 ~/.config/qytang/lesson16/runtime.env（权限 600，不推送）。
+server.host: 0.0.0.0
+server.ssl.enabled: true
+server.ssl.certificate: /usr/share/kibana/config/certs/server.pem
+server.ssl.key: /usr/share/kibana/config/certs/server-key.pem
+elasticsearch.hosts: ["https://elasticsearch:9200"]
+elasticsearch.username: kibana_system
+elasticsearch.password: ${KIBANA_SYSTEM_PASSWORD}
+elasticsearch.ssl.certificateAuthorities: [/usr/share/kibana/config/certs/ca.pem]
+xpack.encryptedSavedObjects.encryptionKey: ${KBN_ENC_KEY}
+xpack.reporting.encryptionKey: ${KBN_RPT_KEY}
+xpack.security.encryptionKey: ${KBN_SEC_KEY}
+xpack.fleet.agents.fleet_server.hosts: ["https://fleet:8220"]
+xpack.fleet.packages:
+  - name: fleet_server
+    version: 1.6.1
+  - name: netflow
+    version: 2.25.1
+xpack.fleet.outputs:
+  - id: flow16-es
+    name: Lesson 16 Elasticsearch
+    type: elasticsearch
+    hosts: ["https://elasticsearch:9200"]
+    is_default: true
+    is_default_monitoring: true
+    ca_trusted_fingerprint: "${CA_FINGERPRINT}"
+xpack.fleet.agentPolicies:
+  - id: flow16-fleet
+    name: Fleet Server · Lesson 16
+    namespace: lesson16
+    is_default_fleet_server: true
+    monitoring_enabled: []
+    package_policies:
+      - name: flow16-server
+        package: {name: fleet_server}
+  - id: flow16-collector
+    name: R1 · NetFlow Collector
+    namespace: lesson16
+    monitoring_enabled: []
+    package_policies: []
+
+# 作业环境：关闭 Kibana 9.6 按浏览器语言自动切换，固定英文界面，与题目截图一致
+i18n.locale: "en"
+i18n.detectBrowserLocale: false

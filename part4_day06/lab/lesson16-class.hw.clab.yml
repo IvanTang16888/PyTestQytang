@@ -1,0 +1,47 @@
+# PART4 第6天：第 16 课 lesson16-class.clab.yml 的本机版本。
+# 与课程原文件的差异：
+#   1. 去掉 R1/R2 绑定教师主机 196.21.5.228 的 ports（本机无此 IP，部署会失败；直接 SSH 10.1.1.1/10.1.1.2 即可）。
+#   2. 密码改为读取环境变量 NET_DEVICE_PASSWORD，不在文件中写明文。
+#   3. startup-config 指向课程仓库中的原始配置文件（绝对路径）。
+#   4. vCPU 由 1 改为 2（与 two-c8kv 一致）：1 颗 vCPU 时 C8Kv 在本机开机后崩溃重启（crashinfo / Unexpected reload）。
+# 用法（课程 Linux 192.168.1.133）：
+#   containerlab deploy -t ~/ai-coding-day01/part4_day06/lab/lesson16-class.hw.clab.yml
+name: lesson16
+mgmt:
+  network: two-c8kv-mgmt
+  ipv4-subnet: 10.1.1.0/24
+  ipv4-gw: 10.1.1.254
+  external-access: false
+  ipam:
+    provider: runtime
+topology:
+  kinds:
+    cisco_c8000v:
+      image: vrnetlab/cisco_c8000v:17.15.06
+      cpu: 2
+      memory: 5GiB
+      env:
+        CLAB_MGMT_PASSTHROUGH: "true"
+        QEMU_SMP: "2"
+        QEMU_MEMORY: "4096"
+      credentials:
+        username: admin
+        password: ${NET_DEVICE_PASSWORD}
+  nodes:
+    R1:
+      kind: cisco_c8000v
+      mgmt-ipv4: 10.1.1.1
+      startup-config: /home/ivantang/aiops_vibe_coding_2026/04_network_observability/lesson16_traffic_analysis/lab/traffic_analysis_1_trex/manual/r1-network.cfg
+    R2:
+      kind: cisco_c8000v
+      mgmt-ipv4: 10.1.1.2
+      startup-config: /home/ivantang/aiops_vibe_coding_2026/04_network_observability/lesson16_traffic_analysis/lab/traffic_analysis_1_trex/manual/r2-network.cfg
+    lesson16-trex:
+      kind: ext-container
+      exec:
+        - ip address replace 172.16.1.1/24 dev eth1
+        - ip address replace 172.16.2.1/24 dev eth2
+  links:
+    - endpoints: ["lesson16-trex:eth1", "R1:Gi2"]
+    - endpoints: ["R1:Gi3", "R2:Gi3"]
+    - endpoints: ["R2:Gi2", "lesson16-trex:eth2"]

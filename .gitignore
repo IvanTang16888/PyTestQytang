@@ -7,3 +7,6 @@ day03/day03_01_inventory_practice.py
 requirements.frozen-119.txt
 part3_day03/tls/
 part3_day04/jpg/
+
+# containerlab 部署時自動產生的實驗目錄（含明文密碼與 TLS 私鑰），不推送
+clab-*/

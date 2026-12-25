@@ -1,0 +1,44 @@
+# PART4 第6天：第 16 课 traffic_analysis_2_netflow_elastic_fleet/compose.yaml 的本机覆盖文件。
+# 课程文件依赖教师主机：/data/course-labs/lesson16/ 下的私钥与 kibana.keystore、证书 SAN 只有
+# 196.21.5.228、Fleet 令牌写死。本文件改用本机自签证书（~/.config/qytang/lesson16/）、
+# 本机 Kibana 配置（kibana.hw.yml）与本机生成的 Fleet 令牌（环境变量）。不含任何密钥或令牌。
+# 用法（课程 Linux 192.168.1.133，在课程 NetFlow 目录 traffic_analysis_2_netflow_elastic_fleet）：
+#   export COMPOSE_FILE=compose.yaml:$HOME/ai-coding-day01/part4_day06/elastic/compose.hw.yaml
+#   docker compose --env-file $HOME/.config/qytang/lesson16/runtime.env up -d kibana
+#   docker compose --env-file $HOME/.config/qytang/lesson16/runtime.env --profile collect up -d
+services:
+  elasticsearch:
+    volumes: !override
+      - ${HOME}/.config/qytang/lesson16/server.pem:/usr/share/elasticsearch/config/certs/server.pem:ro
+      - ${HOME}/.config/qytang/lesson16/ca.pem:/usr/share/elasticsearch/config/certs/ca.pem:ro
+      - ${HOME}/.config/qytang/lesson16/server-key.pem:/usr/share/elasticsearch/config/certs/server-key.pem:ro
+      - esdata:/usr/share/elasticsearch/data
+  setup:
+    volumes: !override
+      - ${HOME}/.config/qytang/lesson16/ca.pem:/tmp/ca.pem:ro
+  kibana:
+    environment:
+      KIBANA_SYSTEM_PASSWORD: ${NET_DEVICE_PASSWORD}
+      KBN_ENC_KEY: ${KBN_ENC_KEY}
+      KBN_RPT_KEY: ${KBN_RPT_KEY}
+      KBN_SEC_KEY: ${KBN_SEC_KEY}
+      CA_FINGERPRINT: ${CA_FINGERPRINT}
+    volumes: !override
+      - ${HOME}/ai-coding-day01/part4_day06/elastic/kibana.hw.yml:/usr/share/kibana/config/kibana.yml:ro
+      - ${HOME}/.config/qytang/lesson16/server.pem:/usr/share/kibana/config/certs/server.pem:ro
+      - ${HOME}/.config/qytang/lesson16/ca.pem:/usr/share/kibana/config/certs/ca.pem:ro
+      - ${HOME}/.config/qytang/lesson16/server-key.pem:/usr/share/kibana/config/certs/server-key.pem:ro
+  fleet:
+    environment:
+      FLEET_SERVER_SERVICE_TOKEN: ${FLEET_TOKEN:-unset}
+    volumes: !override
+      - ${HOME}/.config/qytang/lesson16/server.pem:/certs/server.pem:ro
+      - ${HOME}/.config/qytang/lesson16/ca.pem:/certs/ca.pem:ro
+      - ${HOME}/.config/qytang/lesson16/server-key.pem:/certs/server-key.pem:ro
+      - management:/usr/share/elastic-agent/state
+  agent:
+    environment:
+      FLEET_ENROLLMENT_TOKEN: ${ENROLL_TOKEN:-unset}
+    volumes: !override
+      - ${HOME}/.config/qytang/lesson16/ca.pem:/certs/ca.pem:ro
+      - collector:/usr/share/elastic-agent/state

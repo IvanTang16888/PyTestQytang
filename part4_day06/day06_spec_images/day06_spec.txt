@@ -1,0 +1,707 @@
+2026年12月24日 · 作业详情                                                                                   https://newqytsystem.qytang.com/python/calendar/homework/2026/1...
+
+
+
+
+                              本期课程                  课程日历                                                                                                                         中文
+
+
+
+
+          返回月历
+
+
+
+
+                 作业详情
+
+
+
+          2026年12月24日 · 网络观测排障 第6天
+          已有 4 位学员提交，其中 4 份获得 A / A-。
+
+
+
+
+                       提交作业
+
+               仅支持 DOCX，单个文件最大 20 MB。
+               请尽量压缩文档中的图片，减少文件大小，并确保截图文字清晰后再上传。
+
+
+
+                   选择文件                   尚未选择文件                                                                                                                  提交作业
+
+
+
+
+           网络观测、测试与故障分析第6天作业
+
+
+               本次作业目标
+
+               在 R1 入向与 R2 入向部署双点 NetFlow 并接入 Elastic，审计出违规
+               TCP/23 流量；再在 R1 出向挂 ACL 仅拦截 TCP/23、放行 80/8080，用 R1
+               采样、R2 采样与 ACL 命中计数三重合证治理生效。本天以设备 NetFlow /
+               ACL 配置与流量取证分析为主，Kibana 网页查询或可选 ES 审计脚本均可。
+
+
+
+               H24 · 实验拓扑：报文穿行路径、两个 NetFlow 采样点与 R1 出向 ACL 位置
+               探测目标指向 R2 环回 10.2.1.1/24，强制报文依次经过 R1(Gi2 入向采样) → R1(Gi3 出向 ACL) → R2(Gi3 入向采样)
+
+
+                                                    第 16 课 Elastic Fleet NetFlow 栈（管理网 10.1.1.0/24）
+                导出源口要求
+                两台 exporter 必须绑定                      Fleet NetFlow 采集器                   Elasticsearch 9.6 (:19217)                 Kibana (:15617) + 审计脚本
+                source GigabitEthernet1
+                才能在 ES 中清晰区分                          10.1.1.26 : 2055/UDP                索引：logs-netflow*                           day06_02_audit_netflow.py
+                10.1.1.1(R1) 与 10.1.1.2(R2)           接收两台路由器 NetFlow v9                  按 netflow.exporter.address 区分 R1/R2        白名单 80/8080 vs 违规 23
+
+
+
+
+                                                                                                          R2 NetFlow UDP/2055
+                                                            R1 NetFlow UDP/2055
+
+
+
+
+                                                                   R1（入口观测 + 出口治理）             Exporter 10.1.1.1                R2（对端观测 + 目的环回）              Exporter 10.1.1.2
+                客户端 · lesson16-trex           发包源
+
+
+
+
+第 1 頁，共 10 頁                                                                                                                                                               2026/12/25 上午 08:45
+2026年12月24日 · 作业详情                                                                         https://newqytsystem.qytang.com/python/calendar/homework/2026/1...
+
+
+                                                      Gi2 入接口（观测点 1）                                            Gi3 入接口（观测点 2）
+                                         80/8080/23
+                 eth1（业务口）                            172.16.1.254/24                                           172.16.12.2/24
+                 172.16.1.1/24                        ip flow monitor ... input                                 ip flow monitor ... input
+                                                                                                  治理后仅80/8080
+
+               路由：10.2.1.1/24                                                                                    探测目的地 · Loopback1
+                                                                    Gi3 出接口（治理点）
+                via 172.16.1.254
+                                                                    172.16.12.1/24                                  ：
+                                                                                                                 IP 10.2.1.1/24 （不走容器回环短路）
+               脚本发送 5 轮混合探测：                                        ACL BLOCK-NONSTD-OUT out
+                                                                                                                  治理后：只收到 80 / 8080，TCP/23 = 0
+               • TCP/80, 8080（白名单）
+
+               • TCP/23（违规明文端口）
+                                                      管理口 Gi1: 10.1.1.1   ->   导出 NetFlow v9                    管理口 Gi1: 10.1.1.2   ->   导出 NetFlow v9
+
+
+                  探测流量（80/8080/23）      R1 出向放行流量           NetFlow v9 UDP/2055 导出                                                   H24 · 双点 NetFlow + 出向 ACL 拓扑
+
+
+
+
+                             图1 · 实验拓扑：报文穿行路径、双点 NetFlow 采样与 R1 出向 ACL 位置
+
+
+           文件命名说明 下文文件名仅供参考，可以自定；改名后，导入、路径及配置中的引用须保持一
+           致。
+
+
+
+
+                    任务1 · 配置双点 NetFlow v9 采集并完成治理前非标准端
+                    口审计
+
+
+                     主要任务
+
+                     拉起第 16 课的 TRex 拓扑和 Elastic Fleet NetFlow 栈，在 R1（Gi2 in）
+                     与 R2（Loopback1 + Gi3 in）刷入下方双点 NetFlow 配置，从客户端容器向
+                     10.2.1.1 发送 80 / 8080 / 23 混合端口探测，在 Kibana 或查询脚本中同时
+                     审计出 R1 与 R2 两侧的违规 TCP/23 流量。
+
+
+
+                  文件安排               路由器 NetFlow 配置与混合端口探测脚本可直接参考下方代码块运行；
+               审计既可在 Kibana Discover 完成，也可自写 Elasticsearch 查询脚本（文件名自
+               定）。
+
+
+                  实验准备               按三步把环境拉起来（不作考点）：① 在学员代码仓库根目录按第 16
+               课拉起 TRex 拓扑（lesson16-trex、R1、R2）与 Elastic Fleet NetFlow 栈（首次
+               使用按第 16 课运行 24 起完成初始化，确保采集器 10.1.1.26:2055 健康），并在
+               lesson16-trex 内添加指向 R1 的实验路由；② 分别在 R1 和 R2 刷入下方双点
+               NetFlow 配置；③ 用下方探测脚本从 lesson16-trex 发送 5 轮 80 / 8080 / 23 混
+               合探测。
+
+                                   课程 Linux（学员代码仓库根目录） · 1. 启动第 16 课拓扑、NetFlow …                                                                   Shell
+
+
+                    docker network inspect two-c8kv-mgmt >/dev/null 2>&1 ||
+
+                        docker network create --subnet 10.1.1.0/24 --gateway 10.1.1.254 two-c8kv
+                    (cd 04_network_observability/lesson16_traffic_analysis/lab/traffic_analysi
+                        docker compose -f trex-node.yaml up -d &&
+
+
+
+第 2 頁，共 10 頁                                                                                                                                               2026/12/25 上午 08:45
+2026年12月24日 · 作业详情                                         https://newqytsystem.qytang.com/python/calendar/homework/2026/1...
+
+                              p                  y     p
+                    containerlab deploy -t lesson16-class.clab.yml)
+
+               docker compose -f 04_network_observability/lesson16_traffic_analysis/lab/t
+               docker exec lesson16-trex ip route replace 10.2.1.0/24 via 172.16.1.254 de
+
+
+                        R1# · 2. 刷入 R1 入向 NetFlow（Gi2 input）与去往 R2 环回静态路由                        text
+
+
+               configure terminal
+
+               flow record hw04-netflow
+
+                 match ipv4 source address
+
+                 match ipv4 destination address
+
+                 match ipv4 protocol
+
+                 match transport source-port
+
+                 match transport destination-port
+
+                 match interface input
+
+                 collect counter bytes long
+
+                 collect counter packets long
+
+                 collect timestamp sys-uptime first
+
+                 collect timestamp sys-uptime last
+
+                 collect transport tcp flags
+
+               exit
+
+               !
+
+               flow exporter hw04-exporter
+
+                 destination 10.1.1.26 vrf clab-mgmt
+
+                 source GigabitEthernet1
+
+                 transport udp 2055
+
+                 export-protocol netflow-v9
+
+                 template data timeout 30
+
+               exit
+
+               !
+
+               flow monitor hw04-monitor
+
+                 exporter hw04-exporter
+
+                 cache timeout active 15
+
+                 cache timeout inactive 5
+
+                 record hw04-netflow
+
+               exit
+
+               !
+
+               interface GigabitEthernet2
+
+                 ip flow monitor hw04-monitor input
+
+               exit
+
+               !
+
+
+
+第 3 頁，共 10 頁                                                                                            2026/12/25 上午 08:45
+2026年12月24日 · 作业详情                                      https://newqytsystem.qytang.com/python/calendar/homework/2026/1...
+
+
+
+               ip route 10.2.1.0 255.255.255.0 172.16.12.2
+
+               end
+
+
+                       R2# · 3. 刷入 R2 目标环回 Loopback1 与入向 NetFlow（Gi3 input）                   text
+
+
+               configure terminal
+
+               interface Loopback1
+
+                 ip address 10.2.1.1 255.255.255.0
+
+               exit
+
+               !
+
+               flow record hw04-netflow
+
+                 match ipv4 source address
+
+                 match ipv4 destination address
+
+                 match ipv4 protocol
+
+                 match transport source-port
+
+                 match transport destination-port
+
+                 match interface input
+
+                 collect counter bytes long
+
+                 collect counter packets long
+
+                 collect timestamp sys-uptime first
+
+                 collect timestamp sys-uptime last
+
+                 collect transport tcp flags
+
+               exit
+
+               !
+
+               flow exporter hw04-exporter
+
+                 destination 10.1.1.26 vrf clab-mgmt
+
+                 source GigabitEthernet1
+
+                 transport udp 2055
+
+                 export-protocol netflow-v9
+
+                 template data timeout 30
+
+               exit
+
+               !
+
+               flow monitor hw04-monitor
+
+                 exporter hw04-exporter
+
+                 cache timeout active 15
+
+                 cache timeout inactive 5
+
+                 record hw04-netflow
+
+               exit
+
+               !
+
+               interface GigabitEthernet3
+
+
+
+第 4 頁，共 10 頁                                                                                         2026/12/25 上午 08:45
+2026年12月24日 · 作业详情                                         https://newqytsystem.qytang.com/python/calendar/homework/2026/1...
+
+
+
+                 ip flow monitor hw04-monitor input
+
+                exit
+
+                end
+
+
+                        课程 Linux · 4. 混合端口探测脚本（复制到 lesson16-trex 运行，不…                         Python
+
+
+                """在客户端容器（lesson16-trex）内发送小批量混合端口探测：白名单 80/8080 +
+                import socket
+
+                import time
+
+                from datetime import datetime, timezone
+
+
+
+                TARGET_IP = "10.2.1.1"
+                PORTS = [80, 8080, 23]
+
+                ROUNDS = 5
+
+
+
+
+                def send_probes():
+
+                      print(f"[{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}] 开始向 {TARG
+                      for idx in range(1, ROUNDS + 1):
+
+                          for port in PORTS:
+
+                               sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+
+                               sock.settimeout(0.8)
+
+                               try:
+
+                                    sock.connect((TARGET_IP, port))
+
+                                    status = "CONNECTED"
+                               except OSError as exc:
+
+                                    status = type(exc).__name__
+
+                               finally:
+
+                                    sock.close()
+
+                               print(f"    round={idx} dst={TARGET_IP}:{port:<4} result={status
+                          time.sleep(0.5)
+
+                      print(f"[{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ}] 探测发送完成
+
+
+
+
+                if __name__ == "__main__":
+
+                      send_probes()
+
+
+               在你的作业目录把上面脚本保存为 probe_ports.py （文件名可自定），再执行
+               下方两条命令拷贝进 lesson16-trex 容器并运行探测：
+
+
+
+第 5 頁，共 10 頁                                                                                            2026/12/25 上午 08:45
+2026年12月24日 · 作业详情                                     https://newqytsystem.qytang.com/python/calendar/homework/2026/1...
+
+
+
+                          课程 Linux（作业目录） · 拷贝探测脚本到 lesson16-trex 并执行                        Shell
+
+
+                 docker cp probe_ports.py lesson16-trex:/tmp/probe_ports.py
+
+                 docker exec lesson16-trex python3 /tmp/probe_ports.py
+
+
+
+                指定技术        Cisco IOS XE Flexible NetFlow v9；Elastic Fleet NetFlow 集成
+               （索引 logs-netflow*，Kibana 15617 / ES 19217）。
+
+
+                要求        两台路由器导出源固定为 GigabitEthernet1（R1=10.1.1.1、
+               R2=10.1.1.2），在 Kibana Discover 中通过 observer.ip 区分两台导出设备
+               （ 10.1.1.1 为 R1、 10.1.1.2 为 R2）；发探测前先在 R1 执行 show ip route
+               10.2.1.1    确认去往 10.2.1.0/24 的静态路由已生效；治理前审计必须同时查到 R1
+               与 R2 两侧的非白名单 TCP/23 违规流（含导出设备、源 IP、目的 IP、端口、包
+               数、字节数与时间）。
+
+
+                提示        探测目标指向 R2 的 Loopback1（10.2.1.1）而非容器自身的 eth2，确保所
+               有探测包 100% 穿过 eth1 → R1:Gi2 → R1:Gi3 → R2:Gi3 → R2，不会本地短路。
+               在 Kibana Discover 左侧字段栏将 observer.ip 、 source.ip 、 destination.ip 、
+               destination.port 、 network.packets 、 network.bytes   加入表格列，即可一眼看出
+               R1（10.1.1.1）与 R2（10.1.1.2）的对照。
+
+
+
+                 必交内容
+                 本任务重点验收治理前双点违规审计结果截图（Kibana 网页截图或可选 ES 审
+                 计脚本截图任选其一；若编写了脚本可一并附源码）。
+
+                   结果1 · 治理前双点审计截图            在 Kibana Discover 查询 destination.ip:
+                   "10.2.1.1" and destination.port: (23 or 80 or 8080) 并展示
+
+                   observer.ip 、 source.ip 、 destination.port 、 network.packets 、
+
+                   network.bytes 列（或运行可选 ES 审计脚本）：清晰显示 R1
+
+                  （10.1.1.1）与 R2（10.1.1.2）均记录到 80、8080 和违规 23 端口流
+                  量。
+
+
+
+                预期输出        发完探测等待约 20 秒待缓存导出后查看结果（对应结果1）。下方分别
+               给出 Kibana Discover 列表形态（5 轮探测 × 3 个端口 × 2 台设备共约 30 条记
+               录，下表每类摘录 1 条作字段形态参考）与 可选 ES 审计脚本汇总形态 两种参考
+               （二选一即可，时间戳按实测变化）：
+
+                                     （            ）                  摘    （                   摘
+
+第 6 頁，共 10 頁                                                                                        2026/12/25 上午 08:45
+2026年12月24日 · 作业详情                                        https://newqytsystem.qytang.com/python/calendar/homework/2026/1...
+
+
+                     Kibana Discover（logs-netflow*） · 治理前双点明细摘录（共约 30 条，每类摘…
+
+
+               @timestamp                  observer.ip       source.ip      destination.ip          destin
+               2026-11-30T14:52:14.000Z    10.1.1.1          172.16.1.1     10.2.1.1                23
+               2026-11-30T14:52:14.000Z    10.1.1.1          172.16.1.1     10.2.1.1                80
+               2026-11-30T14:52:14.000Z    10.1.1.1          172.16.1.1     10.2.1.1                8080
+               2026-11-30T14:52:14.000Z    10.1.1.2          172.16.1.1     10.2.1.1                23
+               2026-11-30T14:52:14.000Z    10.1.1.2          172.16.1.1     10.2.1.1                80
+               2026-11-30T14:52:14.000Z    10.1.1.2          172.16.1.1     10.2.1.1                8080
+
+
+                     可选 ES 审计脚本（如 python day06_02_audit_netflow.py --minutes 2） · 汇…
+
+
+               === 最近 2 分钟双点 NetFlow 端口统计（目的 10.2.1.1）===
+
+               Exporter      DstPort    Status        Flows       Packets      Bytes
+
+               R1(Gi2 in)    23         NON-STD!      5           25           1100
+
+               R1(Gi2 in)    80         WHITELIST     5           5            300
+
+               R1(Gi2 in)    8080       WHITELIST     5           5            300
+
+               R2(Gi3 in)    23         NON-STD!      5           25           1100
+
+               R2(Gi3 in)    80         WHITELIST     5           5            300
+
+               R2(Gi3 in)    8080       WHITELIST     5           5            300
+
+
+
+               非白名单违规流明细（共 10 条）：
+
+               Time(UTC)             Exporter       SrcIP               DstIP            Port    Pkts      B
+               2026-11-30T14:52:14   R1(Gi2 in)     172.16.1.1          10.2.1.1        23      5        22
+               2026-11-30T14:52:14   R2(Gi3 in)     172.16.1.1          10.2.1.1        23      5        22
+
+
+
+
+               任务2 · 在 R1 出接口挂封禁 ACL 并完成治理后三重合证
+
+
+               主要任务
+
+               在 R1 的出接口 GigabitEthernet3 out 挂载下方封禁 ACL，等上一轮时间窗
+               过去约 1 分钟后重发同一混合端口探测，再用 R1 NetFlow、R2 NetFlow 与
+               R1 ACL 命中计数构成三重合证，证明违规 TCP/23 在 R1 出向被精准拦截而
+               80/8080 正常放行，最后撤除 ACL。
+
+
+
+               文件安排        本任务无需新增固定代码文件，直接按下方配置框在 R1 上挂 ACL 并重
+
+
+第 7 頁，共 10 頁                                                                                             2026/12/25 上午 08:45
+2026年12月24日 · 作业详情                                                                                               https://newqytsystem.qytang.com/python/calendar/homework/2026/1...
+
+
+               跑任务1的探测与审计即可。
+
+                                 R1# · 刷入出向封禁 ACL（必须挂在 GigabitEthernet3 out）                                                                                                                     text
+
+
+                configure terminal
+
+                ip access-list extended BLOCK-NONSTD-OUT
+
+                  10 deny tcp any host 10.2.1.1 eq 23
+
+                  20 permit tcp any host 10.2.1.1 eq 80
+
+                  30 permit tcp any host 10.2.1.1 eq 8080
+
+                  40 permit ip any any
+
+                exit
+
+                !
+
+                interface GigabitEthernet3
+
+                  ip access-group BLOCK-NONSTD-OUT out
+
+                exit
+
+                end
+
+
+               图2 用 IOS XE 转发管线对比了“错误挂 Gi2 in”与“正确挂 Gi3 out”的根本区
+               别，并列出治理后如何用 R1 采样、R2 采样和 ACL 命中计数构成三重合证。
+
+
+                H24 · 解题思路：IOS XE 转发顺序（为何挂 Gi3 out）与治理后三重合证
+                如何证明“不是没发 TCP/23，而是发出后确实被 ACL 精准拦截且 80/8080 正常放行”？靠双点对照 + ACL 计数
+
+
+                 错误做法 · 把 ACL 挂在 R1 Gi2 入接口（无法证伪）                                                                正确做法 · 把 ACL 挂在 R1 Gi3 出接口（形成完美对照）
+
+
+                      ① Gi2 入向 ACL                 ② Gi2 入向 NetFlow             R2 入向 NetFlow                      ① Gi2 入向 NetFlow                ② Gi3 出向 ACL                 ③ R2 Gi3 NetFlow
+                     TCP/23 被提前丢弃!                     根本看不到 TCP/23                 也看不到 TCP/23                    记录 23 + 80 + 8080          拦 23(matches+5) 放 80/8080         仅见 80/8080 (23=0)
+
+
+
+                     结果：两端都是 0，无法证明客户端真的发过 23，还是 ACL 起了作用！                                                         结果：同一时间窗内 R1 见 23、R2 不见 23 但见 80/8080、ACL 命中增长，逻辑 100% 闭环！
+
+
+
+
+                 两轮实验操作节奏与治理后“三重合证”核验清单
+
+                     第一轮 · 治理前（不挂 ACL）                                                 第二轮 · 治理后三重合证（隔开时间窗，--minutes 1 查询）
+
+                     1. 发送 5 轮 TCP 80 / 8080 / 23 探测
+                     2. 等约 20 秒流记录导出到 ES                                                 证据 ① · R1(Gi2 in) 仍有 23          证据 ② · R2(Gi3 in) 23 为 0             证据 ③ · R1 ACL 命中计数
+                     3. 运行 day06_02_audit_netflow.py                                     端口 23 / 80 / 8080 均有流           仅看到 80 与 8080 放行流                    show access-lists
+                                                                      挂ACL + 等65s
+                      （加参数 --minutes 2）                                                                                                                          BLOCK-NONSTD-OUT
+                                                                                         证明：客户端确实发出了                     TCP/23 = 0 条记录
+                     预期看到：                                                                                                                                    10 deny telnet (5 matches)
+                                                                                         违规 23 与正常业务流量                   证明：未误伤白名单且 23 未达 R2
+                      • R1(Gi2 in) 与 R2(Gi3 in)：                                                                                                              20/30 permit 80/8080 各 5 次
+                       23 / 80 / 8080 端口各 5 流
+                      • 列出两端非白名单 23 违规明细
+
+
+
+
+                     错误挂入向(无法证伪)                       正确挂出向(三重合证)             两轮间隔 >= 65s 防时间窗混叠                          Kibana 查询提示：destination.ip: "10.2.1.1" and destination.port: (23 or 80 or 8080)
+
+
+
+
+                                         图2 · 解题思路：为何 ACL 必须挂 Gi3 out 与治理后三重合证
+
+
+                指定技术                      Cisco IOS XE 扩展 ACL 出向挂载（GigabitEthernet3 out）与 show
+               access-lists 命中统计。
+
+
+                要求             ACL 必须挂在 R1 出接口 Gi3 out（绝不能挂在入接口 Gi2 in，否则包在入
+               向 NetFlow 之前就被丢弃，R1 看不到 23 无法形成对照）。治理后同一 1 分钟时间
+               窗必须同时展示三重合证：① R1 入向看到 80、8080、23；② R2 入向看到 80、
+
+
+第 8 頁，共 10 頁                                                                                                                                                                                                 2026/12/25 上午 08:45
+2026年12月24日 · 作业详情                                        https://newqytsystem.qytang.com/python/calendar/homework/2026/1...
+
+
+
+               8080 但 23 为 0；③ R1 ACL 中 deny ... eq telnet 命中数增长。
+
+
+                提示    第一轮采样结束后等 65 秒再发第二轮探测，等流记录导出后查询最近 1 分
+               钟时间窗，就能看到干净的前后对照。
+
+
+
+                 必交内容
+                 本任务重点验收以下两项治理后现场截图，逐项对应。
+
+                   结果1 · 治理后双点对照截图           查询最近 1 分钟的 NetFlow（Kibana 或审
+                  计脚本均可）：清晰显示 R1(Gi2 in) 同时存在 23 / 80 / 8080，而
+                  R2(Gi3 in) 仅有 80 / 8080、23 为 0。
+
+                   结果2 · R1 ACL 命中计数截图        在 R1 执行 show access-lists BLOCK-
+                  NONSTD-OUT，对照发包前后的 deny telnet 命中数与 80/8080 放行计
+                  数；用一句话说明三重合证逻辑并注明已撤除 ACL。
+
+
+
+                预期输出        挂 ACL 重发探测（执行 docker exec lesson16-trex python3 /tmp/
+               probe_ports.py ）等待约 20 秒后，分别查看 NetFlow 双点对照（对应结果1；
+
+               Kibana Discover 只需在最近 1 分钟窗口下展示 observer.ip: "10.1.1.1" 含
+               23/80/8080 而 observer.ip: "10.1.1.2" 仅含 80/8080 无 23，下方同时列出可选
+               ES 脚本汇总参考）与 R1 ACL 命中计数（对应结果2）：
+
+                       Kibana Discover（最近 1 分钟） · 治理后双点对照关键现象参考
+
+
+                 observer.ip = 10.1.1.1 (R1 Gi2 in)   -> 可见 destination.port = 23、80、808
+                 observer.ip = 10.1.1.2 (R2 Gi3 in)   -> 仅见 destination.port = 80、8080，d
+
+
+                       可选 ES 审计脚本（如 python day06_02_audit_netflow.py --minutes 1） · 治…
+
+
+                 === 最近 1 分钟双点 NetFlow 端口统计（目的 10.2.1.1）===
+
+                 Exporter      DstPort   Status       Flows       Packets      Bytes
+
+                 R1(Gi2 in)    23        NON-STD!     5           5            300
+
+                 R1(Gi2 in)    80        WHITELIST    5           5            300
+
+                 R1(Gi2 in)    8080      WHITELIST    5           5            300
+
+                 R2(Gi3 in)    80        WHITELIST    5           5            300
+
+                 R2(Gi3 in)    8080      WHITELIST    5           5            300
+
+
+                       R1# show access-lists BLOCK-NONSTD-OUT · 预期 ACL 命中计数（对应结果2）
+
+
+
+
+第 9 頁，共 10 頁                                                                                          2026/12/25 上午 08:45
+2026年12月24日 · 作业详情                                       https://newqytsystem.qytang.com/python/calendar/homework/2026/1...
+
+
+
+                 Extended IP access list BLOCK-NONSTD-OUT
+
+                       10 deny tcp any host 10.2.1.1 eq telnet (5 matches)
+
+                       20 permit tcp any host 10.2.1.1 eq www (5 matches)
+
+                       30 permit tcp any host 10.2.1.1 eq 8080 (5 matches)
+
+                       40 permit ip any any
+
+
+                实验收尾：保存治理前后截图后，先在 R1 撤除 ACL，再在 NetFlow 工程目录停
+                掉采集栈（保留数据卷）：
+
+                         R1# · 撤除封禁 ACL                                                        text
+
+
+                 configure terminal
+
+                 interface GigabitEthernet3
+
+                  no ip access-group BLOCK-NONSTD-OUT out
+
+                 exit
+
+                 no ip access-list extended BLOCK-NONSTD-OUT
+
+                 end
+
+
+                         课程 Linux（学员代码仓库根目录） · 释放 NetFlow 采集器并保留数据卷                           Shell
+
+
+                 docker compose    f 04 network observability/lesson16 traffic analysis/lab/t
+
+
+
+
+第 10 頁，共 10 頁                                                                                         2026/12/25 上午 08:45
+
