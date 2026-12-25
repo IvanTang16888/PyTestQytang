@@ -1,0 +1,555 @@
+2026/12/23   上午9:24                                                       年 月 日 · 作业详情
+                                                                       2026 12 22
+
+
+                      本期课程          课程日历                                                    中文
+
+
+
+
+        返回月历
+
+
+
+
+               作业详情
+
+
+
+         2026年12月22日 · 网络观测排障 第4天
+         已有 4 位学员提交，其中 4 份获得 A / A-。
+
+
+
+
+                  提交作业
+
+             仅支持 DOCX，单个文件最大 20 MB。
+             请尽量压缩文档中的图片，减少文件大小，并确保截图文字清晰后再上传。
+
+
+
+                选择文件       尚未选择文件                                                        提交作业
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/22/                             1/11
+2026/12/23   上午9:24                                                       年 月 日 · 作业详情
+                                                                       2026 12 22
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/22/                     2/11
+2026/12/23   上午9:24                                                                                年 月 日 · 作业详情
+                                                                                           2026 12 22
+                                                                                                                                                                                  
+
+         网络观测、测试与故障分析第4天作业
+
+
+               本次作业目标
+
+               用 gNMI 订阅持续采集 C9800-2 的 OSPF 邻居与路由状态并实时比对差异，
+               完整捕捉对端 C9800-1 补宣告前缀、设被动接口导致邻接掉线以及恢复的全
+               过程，并与设备 CLI 核对一致。
+
+
+
+              H22 · 实验拓扑：终端 A 订阅 C9800-2，终端 B 触发 C9800-1 路由与邻接变化
+              双 C9800 拓扑（two-c9800.clab.yml：管理网 192.168.98.0/24 + 互联 172.16.12.0/24）
+
+
+                  课程 Linux 宿主机（two-c9800-mgmt 网关 192.168.98.254 · 双终端配合）
+
+                     终端 A · 实时订阅（day04_01_gnmi_subscribe_ospf.py）                               终端 B · 事件触发（脚本或手工 SSH）
+
+                     · gRPC TLS :9339 双路径 SAMPLE(3s) 订阅 C9800-2                                 · 在 C9800-1 依次触发三步变化（补网段 → 被动接口 → 恢复）
+
+
+
+
+                                         gNMI SAMPLE 每 3 秒推送                                                               SSH 触发三步变更
+
+
+
+                被订阅观测端 · C9800-2                           gNMI Server                                       事件制造对端 · C9800-1                                    OSPF Peer
+
+
+
+                   Gi1 管理口 · 192.168.98.2/24                                                                  Gi1 管理口 · 192.168.98.1/24
+                   gNMI TLS   端⼝ :9339                                                                        SSH   管理端⼝ :22
+
+                   OSPF 1（RID 2.2.2.2）被采样数据                              Gi2   OSPF 1 互联               Gi2    OSPF 1（RID 1.1.1.1）三步触发对象
+                        ：                 （ ）
+                   • Gi2 172.16.12.2/24 p2p                                    172.16.12.0/24                        ：
+                                                                                                              • Lo1 10.1.1.1/24    （初始已宣告）
+                   • 路径 1：ospf-oper-data（邻居状态）
+                                                                               Hello / LSA
+                                                                                                                     ：
+                                                                                                              • Lo2 10.1.2.1/24    （步骤1 补回宣告）
+                   • 路径 2：ietf-routing（监测 10.1.1-2.0/24）                                                      · Gi2：passive-interface（步骤2 等 50s）
+
+
+
+
+                  gNMI 双路径订阅流             SSH 事件触发         OSPF 邻接与路由通告                                      H22 · 完成后用 containerlab destroy -t two-c9800.clab.yml --cleanup 释放
+
+
+
+
+                                    图1 · 实验拓扑：双 C9800 拓扑下的 gNMI 订阅与对端事件触发架构
+
+
+         文件命名说明 下文文件名仅供参考，可以自定；改名后，导入、路径及配置中的引用须保持一
+         致。
+
+
+
+
+                    任务1 · 编写 gNMI SAMPLE 双路径订阅与快照差异检测脚
+                    本
+
+
+                      主要任务
+
+                      编写一个 gNMI 订阅脚本（文件名自定）：通过 gRPC TLS 连接 C9800-2
+                      （192.168.98.2:9339），用 SAMPLE 模式（每 3 秒一次）同时订阅 OSPF 邻居
+                      和 IPv4 路由表两条路径；每次收到快照与上一轮比对，只有发生变化时才打印
+                      一行带时间戳的事件记录。
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/22/                                                                                                                  3/11
+2026/12/23   上午9:24                                                       年 月 日 · 作业详情
+                                                                       2026 12 22
+
+                文件安排           新写 1 个 gNMI 订阅脚本即可（文件名自定；实验准备中的双 C9800
+               拓扑部署与初始 OSPF 1 基线配置直接按下方粘贴执行，不作考点）。
+
+
+                实验准备           本段从零独立搭建双 C9800 环境（不依赖其他作业，不作考点），按下
+               方步骤粘贴执行后即可进入订阅编码：
+
+               ① 启动双 C9800 拓扑并初始化管理口、证书与 gNMI（单台原理见第 14 课
+               14.4 节）：
+
+                           课程 Linux（学员代码仓库根目录） · 从零拉起双 C9800 拓扑                          Shell
+
+
+                 cd 04_network_observability/lesson14_prometheus_alerting/lab/two-c9800
+                 mkdir -p state/c9800-1 state/c9800-2
+                 containerlab deploy -t two-c9800.clab.yml
+                 pwd      # 记下输出路径，供下方个人电脑 VNC 转发使用
+
+
+               在个人电脑终端转发两台 VNC（密码登录课程 Linux 时去掉 -i
+               ~/.ssh/id_ed25519_course），用 TigerVNC 依次连入 127.0.0.1::5915
+               （C9800-1）与 127.0.0.1::5916（C9800-2）（首次开机按 no → 临时密码
+               ******** → 按 0 进 CLI）：
+
+                           个人电脑终端 · 建立两台 C9800 的 VNC SSH 转发                              Shell
+
+
+                 ssh -i ~/.ssh/id_ed25519_course -o ExitOnForwardFailure=yes -N \
+                       -L 127.0.0.1:5915:<上一步pwd输出的路径>/state/c9800-1/vnc \
+                       -L 127.0.0.1:5916:<上一步pwd输出的路径>/state/c9800-2/vnc \
+                       root@<你的课程Linux管理IP>
+
+
+
+                           两台 C9800 VNC Console · 配置管理口、时区、SSH 与 trustpoint（C980…         text
+
+
+                 configure terminal
+                 hostname C9800-1
+                 no ip domain lookup
+                 ip domain name qytang.com
+                 clock timezone CST 8 0
+                 interface GigabitEthernet1
+                      no switchport
+                      ip address 192.168.98.1 255.255.255.0
+                      no shutdown
+                 exit
+                 ip route 0.0.0.0 0.0.0.0 192.168.98.254
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/22/                             4/11
+2026/12/23   上午9:24                                                       年 月 日 · 作业详情
+                                                                       2026 12 22
+                   username admin privilege 15 secret ********
+                   line vty 0 15
+                      login local
+                      transport input ssh
+                   exit
+                   crypto pki trustpoint qytgnmi
+                      revocation-check none
+                   exit
+                   end
+
+
+               SSH 登录后先用 show clock detail 核对时间（如与当前日期偏差明显，在课程
+               Linux 执行 LC_ALL=C TZ=Asia/Shanghai date "+clock set %H:%M:%S %d %b
+               %Y" 贴回两台设备），再在 two-c9800 目录运行下方命令在 ./certs/ 独立签发
+               两份设备证书（避免覆盖课堂共享的 /QYT_NGINX/server.crt）；签发后用
+               base64 certs/192.168.98.1.p12（与 .2.p12）导出，在两台 C9800 执行
+               crypto pki import qytgnmi pkcs12 terminal password ******** 粘贴并输入
+               quit 导入，再启用 gNMI：
+
+                           课程 Linux（two-c9800 目录） · 独立签发两台 C9800 证书包                     Shell
+
+
+                   mkdir -p certs
+                   for ip in 192.168.98.1 192.168.98.2; do
+                       printf '{"CN":"%s","hosts":["%s"],"key":{"algo":"rsa","size":2048}}' "$i
+                       /QYT_NGINX/cfssl/cfssl gencert -ca=/QYT_NGINX/cfssl/ca.cer -ca-key=/QYT_
+                         -config=/QYT_NGINX/cfssl/ca-config.json -profile=server "certs/$ip-csr
+                         | /QYT_NGINX/cfssl/cfssl-json -bare "certs/$ip"
+                       openssl pkcs12 -export -in "certs/$ip.pem" -inkey "certs/$ip-key.pem" \
+                         -certfile /QYT_NGINX/cfssl/ca.cer -out "certs/$ip.p12" -passout pass:********
+                         -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1
+                   done
+
+                                                                                                
+
+
+
+                           两台 C9800 SSH 会话 · 启用 gNMI TLS 9339                             text
+
+
+                   configure terminal
+                   aaa new-model
+                   aaa authentication login default local
+                   aaa authorization exec default local
+                   netconf-yang
+                   gnxi
+                   gnxi secure-password-auth
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/22/                                 5/11
+2026/12/23   上午9:24g               p                                      年 月 日 · 作业详情
+                                                                       2026 12 22
+
+                  gnxi secure-trustpoint qytgnmi
+                  gnxi secure-server
+                  end
+
+
+               ② 粘贴本题 OSPF 1 起始基线配置：分别 SSH 登录 C9800-1 与 C9800-2 粘贴
+               下方接口与 OSPF 进程 1 基线（注意 C9800-1 初始故意暂不宣告
+               10.1.2.0/24，留给任务2步骤1动态补回）：
+
+                           C9800-1# · 起始基线（配好 Gi2/Lo0/Lo1/Lo2，初始仅宣告 172.16.12.0/…        text
+
+
+                  configure terminal
+                  interface GigabitEthernet2
+                   no switchport
+                   ip address 172.16.12.1 255.255.255.0
+                   ip ospf network point-to-point
+                   no shutdown
+                  exit
+                  interface Loopback0
+                   ip address 1.1.1.1 255.255.255.0
+                   ip ospf network point-to-point
+                  exit
+                  interface Loopback1
+                   ip address 10.1.1.1 255.255.255.0
+                   ip ospf network point-to-point
+                  exit
+                  interface Loopback2
+                   ip address 10.1.2.1 255.255.255.0
+                   ip ospf network point-to-point
+                  exit
+                  router ospf 1
+                   router-id 1.1.1.1
+                   network 172.16.12.0 0.0.0.255 area 0
+                   network 1.1.1.0 0.0.0.255 area 0
+                   network 10.1.1.0 0.0.0.255 area 0
+                  end
+
+
+
+                           C9800-2# · 起始基线（配好 Gi2/Lo0 与 OSPF 1）                          text
+
+
+                  configure terminal
+                  interface GigabitEthernet2
+                   no switchport
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/22/                            6/11
+2026/12/23   上午9:24no       switchport                                                                           2026 12 22 年 月 日 · 作业详情
+                   ip address 172.16.12.2 255.255.255.0
+                   ip ospf network point-to-point
+                   no shutdown
+                 exit
+                 interface Loopback0
+                   ip address 2.2.2.2 255.255.255.0
+                   ip ospf network point-to-point
+                 exit
+                 router ospf 1
+                   router-id 2.2.2.2
+                   network 172.16.12.0 0.0.0.255 area 0
+                   network 2.2.2.0 0.0.0.255 area 0
+                 end
+
+
+               ③ 核对起始状态：在 C9800-2 执行 show ip ospf neighbor 与 show ip route
+               ospf，确认邻居 1.1.1.1 为 FULL 且当前只看到 10.1.1.0/24（暂不含
+               10.1.2.0/24）后再启动订阅。
+
+               图2 拆解了双路径 SAMPLE 订阅的数据清洗坑点（如 32 位整型 neighbor-id 转
+               IPv4）、前后快照去重状态机，以及三步触发后应捕获的 4 个阶段状态变化。
+
+
+                 H22 · 解题思路：双路径 SAMPLE 订阅解析 + 内存快照差异状态机
+                 IOS XE 拒绝 OSPF/RIB 的 ON_CHANGE，采用 SAMPLE(3s) 定时快照 + 前后字典对比去重
+
+
+                   ① 单流订阅两条路径                                    SAMPLE 3s       ② 清洗为两个标准字典                                           避坑核心   ③ 前后快照对比防刷屏                        差异输出
+
+
+                             SubscriptionList(mode=SAMPLE, 3s)                                                                                        状态机核心逻辑（伪代码）
+                                                                                   邻居字典清洗
+                    #   路径 1：OSPF 邻居运⾏态                                            neighbor-id 为 32 位整数（如 16843009）                            if prev is None:
+                    rfc7951:/Cisco-IOS-XE-ospf-oper:                               用 IPv4Address(int(rid)) 转成 '1.1.1.1'                            print_event('INIT', curr)
+                        ospf-oper-data                                             得到 {'1.1.1.1': 'ospf-nbr-full'}                             elif curr != prev:
+                    #   路径 2：默认    VRF IPv4   路由表                                                                                                  # 判定   ADDED / WITHDRAWN
+
+                    rfc7951:/ietf-routing:routing-state/                           路由字典过滤                                                          # 或  NEIGHBOR DOWN / CHANGE
+                                                                                   过滤 source-protocol 含 ospf 且属于                                   print_event(event, curr)
+                        .../rib[name=ipv4-default]/routes
+                                                                                   {'10.1.1.0/24', '10.1.2.0/24'}：                             prev = curr #  相等 跳则 过
+
+                                                                                   得到 {'10.1.1.0/24': '172.16.12.1', ...}
+                   注意：勿用 ON_CHANGE（返回 UNIMPLEMENTED）                                                                                          仅在字典变化时打印一行带时间戳事件
+
+
+
+
+                   ④ 任务2 三步触发演练 → 终端 A 按序捕获 4 个阶段状态变化（具体行数随采样时机变化）
+
+                        阶段 0 · 初始基线                                阶段 1 · 补回 10.1.2.0/24                             阶段 2 · 被动接口掉线                     阶段 3 · 取消被动恢复
+
+
+                        ROUTE INIT (10.1.1.0/24)                   ROUTE ADDED                                       ROUTE WITHDRAWN ( )空              NEIGHBOR CHANGE (FULL)
+                        NEIGHBOR INIT (FULL)                       (10.1.1 + 10.1.2 /24)                             NEIGHBOR DOWN (   ⽆邻居)            ROUTE ADDED (   双 /24)
+
+                         启动订阅立即输出                                    步骤1：C9800-1 补宣告                                  步骤2：等约 50s 超时                       步骤3：取消被动接口恢复
+
+
+
+
+                        双路径订阅与过滤                前后快照差分               被动接口超时掉线                                                                 H22 · OSPF 默认 Dead Timer 为 40s，步骤2 务必等待约 50s
+
+
+
+
+                                           图2 · 解题思路：双路径 SAMPLE 订阅解析与差异检测状态机
+
+
+                指定技术                     共用第四部分 Python 环境；grpc + pygnmi（gNMIStub、
+               gnmi_pb2.SAMPLE、telemetryParser）；标准库 ipaddress.IPv4Address。
+
+
+                要求              使用下表两条实测有效的 SAMPLE 订阅路径（不要用 ON_CHANGE，IOS XE 会
+               直接拒收），仅在快照较上一轮发生变化时打印事件行：
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/22/                                                                                                                         7/11
+2026/12/23   上午9:24                                                       年 月 日 · 作业详情
+                                                                       2026 12 22
+
+
+
+                 订阅目标                                 SAMPLE 路径                     解析要点
+
+                 OSPF 邻居                              rfc7951:/Cisco-IOS-           返回的 neighbor-id 为
+                                                      XE-ospf-oper:ospf-            32 位无符号整数，用
+                                                      oper-data                     ipaddress.IPv4Address
+                                                                                    (int(rid)) 还原为点分
+                                                                                    十进制（如 1.1.1.1）
+
+                 IPv4 路由表                             rfc7951:/ietf-                过滤 source-protocol
+                                                      routing:routing-              含 ospf 且目的前缀属
+                                                      state/routing-                于 {10.1.1.0/24,
+                                                      instance[name=default         10.1.2.0/24} 的条目
+                                                      ]/ribs/rib[name=ipv4-
+                                                      default]/routes
+
+
+                提示        订阅脚本持续运行即可，演练结束后按 Ctrl+C 正常退出（或自行加上运行
+               倒计时自动结束）。
+
+
+
+                    必交内容
+                    本任务重点验收订阅脚本与初始基线现象截图，逐项对应。
+
+                       代码      你编写的 gNMI 订阅脚本完整内容（文件名自定）。
+
+                       结果1 · 初始基线订阅截图                   启动订阅后立刻收到两条 INIT 记录：邻居
+                      1.1.1.1=ospf-nbr-full，路由仅含 10.1.1.0/24 via 172.16.12.1。
+
+
+
+                预期输出           启动你编写的订阅脚本（以下以参考名
+                day04_01_gnmi_subscribe_ospf.py 为例）后几秒内应立即打印出初始快照，对应结果
+               1。
+
+                            课程 Linux · 终端 A 启动订阅（以参考文件名 day04_01_gnmi_subscrib…                       Shell
+
+
+                 python day04_01_gnmi_subscribe_ospf.py
+
+
+
+                            day04_01_gnmi_subscribe_ospf.py · 初始基线预期输出
+
+
+                 Time           Type           Event         Detail
+                 10:42:49       ROUTE          INIT          10.1.1.0/24 via 172.16.12.1
+                 10:42:50       NEIGHBOR       INIT          1.1.1.1=ospf-nbr-full
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/22/                                          8/11
+2026/12/23   上午9:24                                                       年 月 日 · 作业详情
+                                                                       2026 12 22
+
+
+
+
+                 任务2 · 三步事件触发演练（4 阶段变化）与 C9800-2 CLI
+                 核对
+
+
+                  主要任务
+                  在终端 A 保持任务1订阅脚本持续运行的同时，在 C9800-1 上依次完成三步变
+                  更（直接手工敲下方 CLI 或写脚本触发均可），观察终端 A 按时间顺序完整捕
+                  获 4 个阶段的邻居与路由变化，最后登录 C9800-2 用 CLI 核对一致。
+
+
+
+                文件安排           本任务无需额外编写触发脚本：在终端 B 登录 C9800-1 依次粘贴下方
+               三段 CLI 命令即可（如果你习惯用 Netmiko 写脚本自动触发同样接受，不作强制）。
+
+                           C9800-1# · 阶段 1 触发：补宣告 Loopback2（10.1.2.0/24）                     text
+
+
+                 configure terminal
+                 router ospf 1
+                      network 10.1.2.0 0.0.0.255 area 0
+                 end
+
+
+
+                           C9800-1# · 阶段 2 触发：设被动接口致邻接超时（粘贴后等待约 50 秒确…                       text
+
+
+                 configure terminal
+                 router ospf 1
+                      passive-interface GigabitEthernet2
+                 end
+
+
+
+                           C9800-1# · 阶段 3 触发：取消被动接口恢复邻接与路由                                  text
+
+
+                 configure terminal
+                 router ospf 1
+                      no passive-interface GigabitEthernet2
+                 end
+
+
+               在 C9800-1 依次触发的三步操作与终端 A 预期事件：
+
+                 阶段                                   在 C9800-1 执行的操作               终端 A 订阅端应捕获的事件
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/22/                                 9/11
+2026/12/23   上午9:24                                                         年 月 日 · 作业详情
+                                                                       2026 12 22
+
+
+
+                   阶段 0 · 初始                          保持起始基线（未宣告                    ROUTE INIT（仅
+                                                      10.1.2.0/24）                  10.1.1.0/24）+
+                                                                                    NEIGHBOR INIT
+                                                                                    （1.1.1.1=FULL）
+
+                   阶段 1 · 补宣告                         router ospf 1 下新增             ROUTE ADDED（同时看到
+                                                      network 10.1.2.0              10.1.1.0/24 与
+                                                      0.0.0.255 area 0              10.1.2.0/24）
+
+
+                   阶段 2 · 掉线                          router ospf 1 下设              ROUTE WITHDRAWN（前缀
+                                                      passive-interface             全部撤回）+ NEIGHBOR
+                                                      GigabitEthernet2，等            DOWN（无邻居）
+                                                      约 50 秒
+
+                   阶段 3 · 恢复                          router ospf 1 下执行             NEIGHBOR CHANGE（恢复
+                                                      no passive-interface          FULL）+ ROUTE ADDED
+                                                      GigabitEthernet2              （恢复两条路由）
+
+                                                                                                        
+
+
+
+                指定技术           C9800-1 手工 CLI 或 Netmiko 触发；C9800-2 CLI（show ip ospf
+               neighbor 与 show ip route ospf）对照核验。
+
+
+                要求         按上表四个阶段现象验收（不强制恰好 7 行）：只要终端 A 输出按时间顺
+               序完整呈现出①初始邻接 FULL 与 10.1.1.0/24、②新前缀 10.1.2.0/24 出现、③邻
+               居掉线且两条前缀撤回、④邻接恢复 FULL 且两条前缀恢复即为通过（若中途额外采到
+               EXSTART / EXCHANGE / LOADING 等邻居过渡状态属于正常现象）。步骤 2 务必等约
+               50 秒（超过 OSPF 默认 40 秒 Dead Timer），确认掉线并撤回路由后再恢复。
+
+
+                提示         下方 7 行变化表和恢复后的 C9800-2 CLI 输出仅作参考示例；你的时间戳
+               及中间过渡状态行数会随采样时机自然变化，四阶段完整即正确。
+
+
+
+                   必交内容
+                   本任务重点验收以下两项现场结果截图，逐项对应（若写了自动触发脚本可一并
+                   附源码）。
+
+                      结果1 · 完整订阅变化表截图                      终端 A 的完整输出，按时间顺序清晰呈现初
+                      始基线、补宣告新增路由、邻接掉线与路由撤回、邻接与路由恢复四个阶
+                      段。
+
+                      结果2 · C9800-2 CLI 核对截图                 演练恢复后在 C9800-2 执行 show ip ospf
+                                  与
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/22/   确认           为      且学到               10/11
+2026/12/23   上午9:24                                                       年 月 日 · 作业详情
+                                                                       2026 12 22
+                      neighbor 与 show ip route ospf，确认 1.1.1.1 为 FULL 且学到
+                      10.1.1.0/24 与 10.1.2.0/24。
+
+
+
+                预期输出           在 C9800-1 依次完成上述三步触发后，终端 A 订阅脚本应按序捕获全
+               部四个阶段（下方为一次实测的 7 行示例，对应结果1）；演练恢复后登录 C9800-2
+               分别执行两条 show 命令核对 CLI（对应结果2）。
+
+                           订阅脚本 · 终端 A 参考变化表（一次实测的 7 行示例，对应结果1）
+
+
+                   Time         Type            Event        Detail
+                   10:42:49 ROUTE               INIT         10.1.1.0/24 via 172.16.12.1
+                   10:42:50 NEIGHBOR            INIT         1.1.1.1=ospf-nbr-full
+                   10:42:58 ROUTE               ADDED        10.1.1.0/24 via 172.16.12.1, 10.1.2.0/24 via
+                   10:43:46 ROUTE               WITHDRAWN (目标前缀全部撤回)
+                   10:43:46 NEIGHBOR            DOWN         (无 OSPF 邻居)
+                   10:43:58 NEIGHBOR            CHANGE       1.1.1.1=ospf-nbr-full
+                   10:43:58 ROUTE               ADDED        10.1.1.0/24 via 172.16.12.1, 10.1.2.0/24 via
+
+                                                                                                      
+
+
+
+                           C9800-2# show ip ospf neighbor · 演练恢复后预期核对输出（对应结果2）
+
+
+                   Neighbor ID           Pri      State                 Dead Time   Address       Interfac
+                   1.1.1.1                  0     FULL/ -               00:00:33    172.16.12.1   GigabitE
+
+                                                                                                           
+
+
+
+
+https://newqytsystem.qytang.com/python/calendar/homework/2026/12/22/                                             11/11
+
